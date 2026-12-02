@@ -8,7 +8,7 @@
 //           the game's own UI.
 // 140c32210 the HUD's waypoint marker, inside the spatial elements window; chest glows are
 //           drawn right after it, in the same window.
-// 140845600 UiCommandLoop(app): every frame; the game client = *(*(app + 0x352a0) + 0x1b8)
+// 140845600 UiCommandLoop(app): every frame; the game client = *(*(app + 0x358e0) + 0x1b8)
 //           (a different object than the UI's client at *(**(G + 0xd0) + 0x38)). Quick
 //           Deposit hooks it too: found by the code after its first 13 bytes, chained.
 // Base and chests as in Quick Deposit: client + 0x47d4e0 world; world + 0x2c18 player
@@ -129,8 +129,8 @@ void ReadItemLayout()
     kUiClientPerks = reflect::FromCode("UiClientPerks", "8B 92 ?? ?? ?? ?? 41 8B 4D 00 E8 ?? ?? ?? ??", 2, "8B 92 ?? ?? ?? ?? 41 8B 0F E8 ?? ?? ?? ?? 48 85 C0", 2, 0x466800);
     kUiScreen = reflect::FromCode("UiScreen", "80 BB ?? ?? ?? ?? 30 74 ?? 45 32 F6", 2, "80 BF ?? ?? ?? ?? 01 75 ?? 4D 85 C0", 2, 0x1cd8);
     kWorldPlayerPos = reflect::FromCode("WorldPlayerPos", "11 8F ?? ?? ?? ?? 4D 89 AF ?? ?? ?? ??", 2, "89 BB ?? ?? ?? ?? 48 89 BB ?? ?? ?? ?? 48 89 BB ?? ?? ?? ?? C7 83 ?? ?? ?? ?? 00 00 80 3F", 2, 0x2c18);
-    kWorldPermissions = reflect::FromCode("WorldPermissions", "89 84 33 ?? ?? ?? ?? 49 8B 86 ?? ?? ?? ??", 3, "8D 97 ?? ?? ?? ?? 49 8B 0C 24 E8 ?? ?? ?? ??", 2, 0x2c68);
-    kWorldBases = reflect::FromCode("WorldBases", "89 87 ?? ?? ?? ?? 49 8B 04 24 48 89 44 24 60", 2, "8B 8E ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8B 4E 08", 2, 0x3ec8);
+    kWorldPermissions = reflect::FromCode("WorldPermissions", "89 84 ?? ?? ?? ?? ?? 49 8B ?? D4 FE FF FF 48 89 84", 3, "8D 97 ?? ?? ?? ?? 49 8B 0C 24 E8 ?? ?? ?? ??", 2, 0x2c68);
+    kWorldBases = reflect::FromCode("WorldBases", "89 87 ?? ?? ?? ?? 49 8B 04 24 48 89 44 24 60", 2, "8B 8D ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8B 4D 08", 2, 0x3ec8);
     ui::ClientViewOffset(); // resolved here, not on first use in a render job
     kUiValueSize = reflect::Size("keen::ImpactUiValue", 0x28);
     kUiValueLoca = reflect::Offset("keen::ImpactUiValue", "locaId", 0);
@@ -164,7 +164,7 @@ void* GameClient()
     void* app = g_app;
     if (!app)
         return nullptr;
-    void* ui = At<void*>(app, 0x352a0);
+    void* ui = At<void*>(app, 0x358e0);
     return ui ? At<void*>(ui, 0x1b8) : nullptr;
 }
 
@@ -567,12 +567,12 @@ std::string SearchName(uint32_t itemId)
 enum Group : uint8_t { GroupNone, GroupCategory, GroupRarity, GroupPerk, GroupItemType, GroupLevel, GroupEffect };
 
 // Category and rarity names as the game shows them, in its language. The UI texts
-// (*(G + 200)): + 0x10 FbUiLocaLinks; its crafting texts (+ 0xb1b0) hold the item categories at
+// (*(G + 200)): + 0x10 FbUiLocaLinks; its crafting texts (+ 0xb610) hold the item categories at
 // + 0xe0 (FbUiLocaCraftingCategories: equipment + 0x20, weapons + 0x30, tools + 0x40,
 // buildTools + 0x50, consumables + 0xa0, ammunition + 0xb0, materials + 0xd0, blueprints + 0xe0,
 // currency + 0x110, collectible + 0x120, petFood + 0x130); its RPG terms (+ 0x40) hold the
 // rarities at + 0x1d90 (common, uncommon, rare, epic, legendary; 0x10 apart).
-constexpr size_t kLocaCategories = 0x10 + 0xb1b0 + 0xe0;
+constexpr size_t kLocaCategories = 0x10 + 0xb610 + 0xe0;
 constexpr size_t kLocaRarities = 0x10 + 0x40 + 0x1d90;
 
 std::string CategoryLabel(uint8_t category)
@@ -2976,10 +2976,10 @@ void ProfileCommand() {
 // --- Find's tip in the game's hint bar, on the Skills page ---
 //
 // 140ce8da0 doActionHints(span{entries, count}, options) draws the bar at the bottom of a menu
-// screen; doPlayStateUi calls it for the menu screens. Each 0x48-byte entry is drawn by
+// screen; doPlayStateUi calls it for the menu screens. Each 0x50-byte entry is drawn by
 // 140ce85b0 doActionHint(entry, params): +0x00 u8 input action (its key glyph comes from the
-// action's binding record, *(G + 0xd0) + 0x10 + 0xf26c + action * 0xc4), +0x1a bit 2 shown,
-// +0x1b: use the text at +0x20. The screens call the bar from six places. On the Skills page Find adds "<Shift+F> Find" first: a copy of an
+// action's binding record, *(G + 0xd0) + 0x10 + 0xf57c + action * 0xc4), +0x1a bit 2 shown,
+// +0x38: use the text at +0x20. The screens call the bar from six places. On the Skills page Find adds "<Shift+F> Find" first: a copy of an
 // entry the page shows, its action's record saying Find's key and button while that one entry
 // draws (as Quick Deposit's tips do; common/game_hints.h). Only calls are redirected (the
 // screens' calls of the bar, the bar's call of the entry), not the functions.
@@ -2996,9 +2996,9 @@ using ButtonHintsFn = void (*)(HintSpan* entries, uint16_t align, const float* m
 ButtonHintsFn g_buttonHints = nullptr;
 bool g_drawingOwnBar = false;      // Find's own bar on the Reskill page is drawing
 HintEntryFn g_originalHintEntry = nullptr;
-constexpr size_t kHintEntry = 0x48;
+constexpr size_t kHintEntry = 0x50;
 constexpr int kMaxHintEntries = 16;
-constexpr size_t kUiBindings = 0x10 + 0xf26c;
+constexpr size_t kUiBindings = 0x10 + 0xf57c;
 alignas(16) uint8_t g_hintEntries[(kMaxHintEntries + 1) * kHintEntry];
 uint8_t* g_findTip = nullptr; // Find's entry while the bar draws
 ui::Text g_findTipText{};
@@ -3067,7 +3067,7 @@ void HintBarBody(HintSpan* span, void* options)
     memcpy(tip, entries + model * kHintEntry, kHintEntry);
     g_findTipText = ui::MakeText(strings::Get(strings::Title));
     memcpy(tip + 0x20, &g_findTipText, sizeof(g_findTipText));
-    tip[0x1b] = 1;
+    tip[0x38] = 1;
     HintSpan mine{g_hintEntries, count + 1};
     g_findTip = tip;
     g_originalHintBar(&mine, options);
@@ -3127,7 +3127,7 @@ uint64_t HintEntryHook(uint8_t* entry, void* params)
 void HookHintBar()
 {
     uint8_t* bar = FindUnique("48 89 5C 24 20 55 56 57 41 54 41 55 48 8D 6C 24 C9 48 81 EC B0 00 00 00");
-    uint8_t* entry = FindUnique("48 8B C4 55 56 57 41 56 48 8D A8 D8 FD FF FF 48 81 EC 08 03 00 00 F6 41 1A 04");
+    uint8_t* entry = FindUnique("40 55 53 56 57 48 8D AC 24 08 FE FF FF 48 81 EC F8 02 00 00 F6 41 1A 04");
     uint8_t* calls[128];
     int barCalls = 0, entryCalls = 0;
     if (bar && entry) {
@@ -3150,7 +3150,7 @@ void HookHintBar()
     }
     if (barCalls >= 1)
         g_buttonHints = reinterpret_cast<ButtonHintsFn>(FindUnique(
-            "48 8B C4 48 89 58 10 48 89 70 18 55 57 41 56 48 8D A8 A8 FA FF FF 48 81 EC 40 06 00 00 44 0F 29"));
+            "48 8B C4 48 89 58 10 48 89 70 18 55 57 41 56 48 8D A8 ?? ?? FF FF 48 81 EC ?? ?? 00 00 44 0F 29"));
     skills::UsePageDrawing(barCalls >= 1);
     if (barCalls >= 1 && entryCalls == 1)
         Log("hint bar: Find's tip on the Skills page (%d screen calls)", barCalls);
@@ -3303,12 +3303,12 @@ bool Init(const Config& config)
             playState = after - 18;
     }
     uint8_t* spatial = FindUnique("48 89 54 24 10 55 57 41 56 48 8D AC 24 00 FE FF FF");
-    uint8_t* loop = FindUnique("48 81 EC 98 00 00 00 48 8D 81 78 4F 03 00");
+    uint8_t* loop = FindUnique("48 8D 6C 24 E1 48 81 EC A8 00 00 00 48 8D 81 B8 55 03 00");
     if (!playState || !spatial || !loop) {
         Log("signatures: play state %p, markers %p, command loop %p", playState, spatial, loop);
         return false;
     }
-    loop -= 13; // push rbx/rbp/rsi/rdi/r12/r13/r14/r15
+    loop -= 13; // push rbp/rbx/rsi/rdi/r12/r13/r14/r15
     // UiCommandLoop: Quick Deposit's 12-byte jump + nop may be there already.
     g_originalLoop = reinterpret_cast<CommandLoopFn>(InstallHookChained(loop, reinterpret_cast<void*>(&CommandLoopHook), 13));
     // doPlayStateUi: mov r11, rsp; push rbp; lea rbp, [r11-218h]; sub rsp, 310h (18 bytes).
@@ -3323,16 +3323,16 @@ bool Init(const Config& config)
     }
     HookHintBar();
     // UiDispatch, called as it is (Quick Deposit may have hooked it; its jump leads on).
-    g_dispatch = reinterpret_cast<UiDispatchFn>(FindUnique("4C 8B DC 55 56 57 49 8D AB 18 FF FF FF 48 81 EC D0 01 00 00"));
+    g_dispatch = reinterpret_cast<UiDispatchFn>(FindUnique("4C 8B DC 55 56 57 49 8D AB ?? ?? FF FF 48 81 EC ?? ?? 00 00 0F B6 02 48 8B F2 FF C8 48 8B F9"));
     if (!g_dispatch) {
-        uint8_t* after = FindUnique("48 81 EC D0 01 00 00 0F B6 02 48 8B F2 FF C8 48 8B F9");
+        uint8_t* after = FindUnique("48 81 EC ?? ?? 00 00 0F B6 02 48 8B F2 FF C8 48 8B F9");
         if (after && IsHookPatch(after - 13))
             g_dispatch = reinterpret_cast<UiDispatchFn>(after - 13);
     }
     if (!g_dispatch)
         Log("signature not found: UiDispatch - the search cannot give back the keyboard; avoid Enter/Escape issues by clicking Cancel");
-    // The chest window: mov [rsp+8], cl; push rbp/rbx/rsi/rdi/r12/r13/r15 (14 bytes).
-    if (uint8_t* dual = FindUnique("88 4C 24 08 55 53 56 57 41 54 41 55 41 57"))
+    // The chest window: mov [rsp+8], cl; push rbp/rbx/rsi/rdi/r12/r13/r14 (r15 before 2026-12-01) (14 bytes).
+    if (uint8_t* dual = FindUnique("88 4C 24 08 55 53 56 57 41 54 41 55 41 ?? 48 8D AC 24 ?? 97 FF FF"))
         g_originalDual = reinterpret_cast<DualInventoryFn>(InstallHookChained(dual, reinterpret_cast<void*>(&DualInventoryHook), 14));
     if (!g_originalDual)
         Log("signature not found: chest window - found items do not light up, opening a chest does not end its glow");

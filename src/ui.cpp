@@ -707,7 +707,7 @@ bool Init()
     ok &= Find(g_uiCtx, "UiContext", "48 8B 05 ?? ?? ?? ?? C3 CC CC CC CC CC CC CC CC 4C 8B 41 28");
     ok &= Find(g_image, "Image", "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 60 41 0F 10 10 33 C0 C7 44 24 30 97 69 E8 F9 48 89 44 24 34 48 8B D9 49 8B 48 08 48 8B FA 89 44 24 3C 66 48 0F 7E D0 48 0B C8 0F 10 44 24 30 0F 11 54 24 40 0F 11 44 24 50 75 ?? 48 83 C3 10 EB ?? 48 8B 43 10 48 8D 54 24 40 48 83 C3 10 45 33 C0");
     ok &= Find(g_drawImage, "DrawImage", "4D 8B 09 45 8B 00 E9 ?? ?? ?? ?? CC");
-    ok &= Find(g_dialog, "TextDialog", "48 8B C4 55 53 41 55 41 56 48 8D A8 18 F5 FF FF");
+    ok &= Find(g_dialog, "TextDialog", "48 8B C4 55 41 54 41 57 48 8D A8 48 F4 FF FF");
     ok &= Find(g_dialogInit, "DialogInit", "48 83 EC 28 0F 10 0D ?? ?? ?? ?? 48 C7 41 30 0A 00 00 00");
     // Creative Mode hooks the text lookup; Find only calls it (through that hook, as the game
     // does), so it is also found by the code after its first 18 bytes.
@@ -728,7 +728,7 @@ bool Init()
     // Optional: the small hint line under the buttons.
     g_beginLabel = reinterpret_cast<BeginLabelFn>(FindUnique("48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 18 41 56 48 83 EC 50 48 8B DA 41 0F B6 F9"));
     g_endLabel = reinterpret_cast<EndLabelFn>(FindUnique("40 55 56 57 48 8D 6C 24 B9 48 81 EC F0 00 00 00 0F 29 BC 24 B0 00 00 00"));
-    uint8_t* rowEnd = FindUnique("48 8D 4D A0 E8 ?? ?? ?? ?? 48 8B B4 24 00 0C 00 00 44 38 7D 28");
+    uint8_t* rowEnd = FindUnique("48 8D 4D 00 E8 ?? ?? ?? ?? 80 BD 88 00 00 00 00 48 8B B4 24 98 0C 00 00 74 0E");
     int32_t rowEndRel = 0; // the call as it was before the loader's redirect (a reload sees it otherwise)
     if (rowEnd)
         hot::Read(rowEnd + 5, &rowEndRel, sizeof(rowEndRel));
@@ -1236,14 +1236,14 @@ void DisableDialogField()
     __try { EndFieldEdit(); } __except (EXCEPTION_EXECUTE_HANDLER) {}
 }
 
-// Native text editor (140d36070) publishes edit-active to UI owner +0x2fe70.
+// Native text editor (140d36070) publishes edit-active to UI owner +0x303c8.
 // Stopping dialog draws alone leaves that flag set after an external close.
 void ReleaseDialogInput()
 {
     __try {
-        if (auto owner = EndFieldEdit(); owner && owner[0x2fe70]) {
-            Log("dialog: releasing Find text input (shared flag %u)", owner[0x2fe70]);
-            owner[0x2fe70] = 0;
+        if (auto owner = EndFieldEdit(); owner && owner[0x303c8]) {
+            Log("dialog: releasing Find text input (shared flag %u)", owner[0x303c8]);
+            owner[0x303c8] = 0;
         }
     } __except (EXCEPTION_EXECUTE_HANDLER) { Log("dialog: text input cleanup unavailable"); }
     g_findEditState = nullptr;
@@ -1257,7 +1257,7 @@ int TextInputFlag()
     __try {
         auto root = static_cast<uint8_t*>(G());
         auto owner = root ? *reinterpret_cast<uint8_t**>(root + 0xd0) : nullptr;
-        return owner && *reinterpret_cast<void**>(owner) ? owner[0x2fe70] : -1;
+        return owner && *reinterpret_cast<void**>(owner) ? owner[0x303c8] : -1;
     } __except (EXCEPTION_EXECUTE_HANDLER) { return -1; }
 }
 
@@ -1268,8 +1268,8 @@ void RecoverDialogInput()
         auto root = static_cast<uint8_t*>(G());
         auto owner = root ? *reinterpret_cast<uint8_t**>(root + 0xd0) : nullptr;
         if (owner && *reinterpret_cast<void**>(owner)) {
-            Log("dialog: explicit recovery, shared text input flag %u", owner[0x2fe70]);
-            owner[0x2fe70] = 0;
+            Log("dialog: explicit recovery, shared text input flag %u", owner[0x303c8]);
+            owner[0x303c8] = 0;
         }
     } __except (EXCEPTION_EXECUTE_HANDLER) { Log("dialog: recovery unavailable"); }
 }
@@ -1313,13 +1313,13 @@ void SetDialogTints(Dialog* d, const std::vector<uint32_t>& tints)
 
 uint32_t RarityColour(int rarity)
 {
-    // FbUiGlobalColors (assets + 0xd5ec) starts with FbUiRarityColors: undefined, common,
+    // FbUiGlobalColors (assets + 0xdba8) starts with FbUiRarityColors: undefined, common,
     // uncommon, rare, epic, legendary (UiColor, 8 bytes each; the first 4 the colour).
     uint8_t* assets = Assets();
     if (!assets || rarity < 0 || rarity > 4)
         return 0;
     uint32_t colour = 0;
-    hot::Read(assets + 0xd5ec + 8 * (1 + rarity), &colour, sizeof(colour));
+    hot::Read(assets + 0xdba8 + 8 * (1 + rarity), &colour, sizeof(colour));
     return colour;
 }
 
