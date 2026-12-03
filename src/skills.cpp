@@ -6,15 +6,15 @@
 // The screen keeps two UI states in the UI system's state map (any widget + 0x48: buckets at
 // +0x1d8, mask at +0x1f8; entry {u64 widget, u64 hash, next, prev, record}, record header 0x60
 // bytes: +0x38 hash, +0x48 size, then the data; 1411a06e0 looks them up):
-//  - the skill tree, hash 0xae30eeb7033a146e, 0x5e00 bytes: +0x40 the canvas below, node entries
-//    0x50 bytes each from +0x78 (u16 count at +0x5078): +0x00 node id, +0x08 {x, y} the node's
+//  - the skill tree, hash 0x63a805ac6a134425, 0x5e08 bytes: +0x40 the canvas below, node entries
+//    0x50 bytes each from +0x80 (u16 count at +0x5080): +0x00 node id, +0x08 {x, y} the node's
 //    centre in the scaled canvas (zoom * position), +0x48 the node's record (0x44 bytes, made
 //    by 140318540 from the keen::SkillTreeNode: +0x00 id, +0x08 name LocaTagId, +0x0c
 //    description LocaTagId, +0x14 {x, y} uiPosition).
-//  - the zoomable canvas, hash 0x3fada0ae386b6a51, 0x270 bytes: +0x08 start of a glide (UI time,
+//  - the zoomable canvas, hash 0x533fcbac610aea36, 0x248 bytes: +0x08 start of a glide (UI time,
 //    ns), +0x10 zoom, +0x20 centre (canvas units), +0x30 the same, where input moves it,
-//    +0x18c zoom pivot, +0x1a8 where the glide starts, +0x1b0 the centre drawn, +0x1e8 the
-//    view's size, +0x1f0 its middle, +0x1f8 zoom * centre drawn. The game glides from +0x1a8 to
+//    +0x188 zoom pivot, +0x1a8 where the glide starts, +0x20 also the centre drawn, +0x1c0 the
+//    view's size, +0x1c8 its middle, +0x1d0 zoom * centre drawn (build of 2026-12-01). The game glides from +0x1a8 to
 //    the centre within 0.65 s of +0x08, so writing the centre and those two centres a node.
 //  - A node's place on screen: view rect origin + middle + pivot - (zoom * centre) + entry +0x08.
 //
@@ -35,8 +35,8 @@ namespace {
 
 int g_screens[2] = {10, 11}; // SkillTree, SkillTreeRespec
 // The tabbed menu (InGameMenu, opened with I, M, J...): its Skills tab draws the same skill tree while the screen stays
-// InGameMenu. Its tab is a byte in the UI system (*(G + 0xd0) + 0x31e88 in the build of 2026-11-04; tab 6 is the skill
-// tree), read where the menu frame (GameUi_Frame 140be87d0) picks the tab: lea rax,[r15 + tab]; ... cmp eax, 6.
+// InGameMenu. Its tab is a byte in the UI system (*(G + 0xd0) + 0x323f0 in the build of 2026-12-01; tab 6 is the skill
+// tree), read where the menu frame (GameUi_Frame 140be87d0) picks the tab: lea rax,[r14 + tab]; ... cmp eax, 6.
 int g_menuScreen = 4;
 int g_backpackScreen = 9; // Backpack (B, I): the same tabs, Skills among them
 int32_t g_menuTab = 0;
@@ -89,7 +89,7 @@ void ReadScreenNumbers()
         g_menuScreen = menu;
     if (backpacks == 1)
         g_backpackScreen = backpack;
-    if (uint8_t* at = FindUnique("48 C7 85 ?? ?? ?? ?? 04 00 00 00 49 8D 87 ?? ?? ?? ?? B9 ?? ?? ?? ?? 48 0F 45 C8 0F B6 01 83 F8 06 0F 87")) {
+    if (uint8_t* at = FindUnique("48 C7 85 ?? ?? ?? ?? 04 00 00 00 49 8D ?? ?? ?? ?? ?? B9 ?? ?? ?? ?? 48 0F 45 C8 0F B6 01 83 F8 06 0F 87")) {
         int32_t tab = 0;
         memcpy(&tab, at + 14, sizeof(tab));
         if (tab > 0 && tab < 0x100000)
@@ -157,21 +157,21 @@ PopDepthFn g_popDepth = nullptr;
 constexpr uint8_t kNodeDepth = 0x87;
 bool g_ready = false;
 
-constexpr uint64_t kTreeHash = 0xae30eeb7033a146eull;
-constexpr uint32_t kTreeSize = 0x5e00;
-constexpr uint64_t kCanvasHash = 0x3fada0ae386b6a51ull;
-constexpr uint32_t kCanvasSize = 0x270;
+constexpr uint64_t kTreeHash = 0x63a805ac6a134425ull;
+constexpr uint32_t kTreeSize = 0x5e08;
+constexpr uint64_t kCanvasHash = 0x533fcbac610aea36ull;
+constexpr uint32_t kCanvasSize = 0x248;
 constexpr size_t kWidgetSystem = 0x48;    // any widget: the UI system
 constexpr size_t kStateBuckets = 0x1d8;   // UI system: state map buckets
 constexpr size_t kStateMask = 0x1f8;
 constexpr size_t kRecordHash = 0x38, kRecordSize = 0x48, kRecordData = 0x60;
 constexpr size_t kTreeCanvas = 0x40;
-constexpr size_t kTreeEntries = 0x78, kEntrySize = 0x50, kTreeCount = 0x5078;
+constexpr size_t kTreeEntries = 0x80, kEntrySize = 0x50, kTreeCount = 0x5080;
 constexpr size_t kEntryScaled = 0x08, kEntryRecord = 0x48;
 constexpr size_t kRecordName = 0x08, kRecordDesc = 0x0c, kRecordPos = 0x14; // the node's record
 constexpr size_t kCanvasGlideStart = 0x08, kCanvasZoom = 0x10, kCanvasCentre = 0x20, kCanvasTarget = 0x30;
-constexpr size_t kCanvasWidget = 0x18, kCanvasPivot = 0x18c, kCanvasFrom = 0x1a8, kCanvasShown = 0x1b0;
-constexpr size_t kCanvasSizeXY = 0x1e8, kCanvasMiddle = 0x1f0, kCanvasScaledShown = 0x1f8;
+constexpr size_t kCanvasWidget = 0x18, kCanvasPivot = 0x188, kCanvasFrom = 0x1a8, kCanvasShown = 0x20;
+constexpr size_t kCanvasSizeXY = 0x1c0, kCanvasMiddle = 0x1c8, kCanvasScaledShown = 0x1d0;
 constexpr size_t kWidgetRect = 0x114;
 constexpr size_t kUiTime = 0x10;           // G: +0x10 -> +0x08 UI time (ns)
 // Assets (keen::FbUiBundle): menu (0xea10) + skilltree (0x20) = keen::FbUiSkillTree.
@@ -682,7 +682,7 @@ bool Init()
 {
     ReadScreenNumbers();
     ReadAssetLayout();
-    if (uint8_t* page = FindUnique("48 8B C4 89 50 10 89 48 08 55 56 57 41 54 41 55 41 56 41 57 48 8D A8 28 FF FF FF"))
+    if (uint8_t* page = FindUnique("48 8B C4 89 50 10 89 48 08 55 56 57 41 54 41 55 41 56 41 57 48 8D A8 ?? ?? FF FF"))
         g_originalTreePage = reinterpret_cast<TreePageFn>(InstallHookChained(page, reinterpret_cast<void*>(&TreePageHook), 14));
     Log("skills: %s", g_originalTreePage ? "the skill tree's page is watched (every way to it counts as the Skills page)"
                                          : "the skill tree's page function not found: Skills tabs inside other screens are read from the menu's tab");

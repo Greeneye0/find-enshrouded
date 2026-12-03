@@ -1,4 +1,4 @@
-FIND - BASE STORAGE SEARCH  -  Enshrouded mod, version 1.2.21
+FIND - BASE STORAGE SEARCH  -  Enshrouded mod, version 1.2.22
 =============================================================
 
 Press Shift+F in your base, type what you are looking for, and the chests that hold it
@@ -127,7 +127,7 @@ GOOD TO KNOW
   own dbgcore.dll.
 - Works next to other mods. Where another mod (Creative Mode, Quick Deposit, Auto Loot)
   hooks the same game function, Find chains onto its hook instead of replacing it.
-- Made for the current game version (build 1287369). After a game update the mod checks
+- Made for the current game version (Steam build 27063612). After a game update the mod checks
   that it still recognises the game; if not, it switches itself off and writes "inactive"
   to find.log instead of risking a crash.
 - If something goes wrong, greeneye\find\find.log says what the mod did and
@@ -136,6 +136,11 @@ GOOD TO KNOW
 
 CHANGES
 -------
+1.2.22
+- Updated for the 1 December 2026 game update (Steam build 27063612). Find 1.2.21 did not
+  recognise the updated game and switched itself off, so Shift+F did nothing.
+- Find on the Skills page and its tip in the page's hint bar work again on the new game.
+
 1.2.21
 Reported bug fixed:
 - The frame rate dropped while anything glowed (59 to about 25 fps on HadToRegister's PC):
