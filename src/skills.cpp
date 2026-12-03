@@ -89,7 +89,7 @@ void ReadScreenNumbers()
         g_menuScreen = menu;
     if (backpacks == 1)
         g_backpackScreen = backpack;
-    if (uint8_t* at = FindUnique("48 C7 85 ?? ?? ?? ?? 04 00 00 00 49 8D 87 ?? ?? ?? ?? B9 ?? ?? ?? ?? 48 0F 45 C8 0F B6 01 83 F8 06 0F 87")) {
+    if (uint8_t* at = FindUnique("48 C7 85 ?? ?? ?? ?? 04 00 00 00 49 8D ?? ?? ?? ?? ?? B9 ?? ?? ?? ?? 48 0F 45 C8 0F B6 01 83 F8 06 0F 87")) {
         int32_t tab = 0;
         memcpy(&tab, at + 14, sizeof(tab));
         if (tab > 0 && tab < 0x100000)
@@ -157,21 +157,26 @@ PopDepthFn g_popDepth = nullptr;
 constexpr uint8_t kNodeDepth = 0x87;
 bool g_ready = false;
 
-constexpr uint64_t kTreeHash = 0xae30eeb7033a146eull;
-constexpr uint32_t kTreeSize = 0x5e00;
-constexpr uint64_t kCanvasHash = 0x3fada0ae386b6a51ull;
-constexpr uint32_t kCanvasSize = 0x270;
+// The 2026-12-01 patch renamed both states (new hashes), grew the tree by 8 (entries from 0x78 to 0x80) and shrank
+// the canvas to 0x248: its copy of the centre (+0x1b0) went, everything from +0x17c on moved down (see the comment at
+// the top for the 11-04 places). Build of 2026-12-01: tree FUN_140cd2fc0, canvas made by FUN_140b0eee0.
+constexpr uint64_t kTreeHash = 0x63a805ac6a134425ull;  // 0xae30eeb7033a146e before
+constexpr uint32_t kTreeSize = 0x5e08;                 // 0x5e00
+constexpr uint64_t kCanvasHash = 0x533fcbac610aea36ull; // 0x3fada0ae386b6a51
+constexpr uint32_t kCanvasSize = 0x248;                // 0x270
 constexpr size_t kWidgetSystem = 0x48;    // any widget: the UI system
 constexpr size_t kStateBuckets = 0x1d8;   // UI system: state map buckets
 constexpr size_t kStateMask = 0x1f8;
 constexpr size_t kRecordHash = 0x38, kRecordSize = 0x48, kRecordData = 0x60;
 constexpr size_t kTreeCanvas = 0x40;
-constexpr size_t kTreeEntries = 0x78, kEntrySize = 0x50, kTreeCount = 0x5078;
+constexpr size_t kTreeEntries = 0x80, kEntrySize = 0x50, kTreeCount = 0x5080; // 0x78 / 0x5078 before 2026-12-01
 constexpr size_t kEntryScaled = 0x08, kEntryRecord = 0x48;
 constexpr size_t kRecordName = 0x08, kRecordDesc = 0x0c, kRecordPos = 0x14; // the node's record
 constexpr size_t kCanvasGlideStart = 0x08, kCanvasZoom = 0x10, kCanvasCentre = 0x20, kCanvasTarget = 0x30;
-constexpr size_t kCanvasWidget = 0x18, kCanvasPivot = 0x18c, kCanvasFrom = 0x1a8, kCanvasShown = 0x1b0;
-constexpr size_t kCanvasSizeXY = 0x1e8, kCanvasMiddle = 0x1f0, kCanvasScaledShown = 0x1f8;
+// (before 2026-12-01: pivot 0x18c, shown 0x1b0 (a copy of the centre, now gone: the centre itself is drawn), size 0x1e8,
+// middle 0x1f0, scaled 0x1f8)
+constexpr size_t kCanvasWidget = 0x18, kCanvasPivot = 0x188, kCanvasFrom = 0x1a8, kCanvasShown = 0x20;
+constexpr size_t kCanvasSizeXY = 0x1c0, kCanvasMiddle = 0x1c8, kCanvasScaledShown = 0x1d0;
 constexpr size_t kWidgetRect = 0x114;
 constexpr size_t kUiTime = 0x10;           // G: +0x10 -> +0x08 UI time (ns)
 // Assets (keen::FbUiBundle): menu (0xea10) + skilltree (0x20) = keen::FbUiSkillTree.
@@ -682,7 +687,7 @@ bool Init()
 {
     ReadScreenNumbers();
     ReadAssetLayout();
-    if (uint8_t* page = FindUnique("48 8B C4 89 50 10 89 48 08 55 56 57 41 54 41 55 41 56 41 57 48 8D A8 28 FF FF FF"))
+    if (uint8_t* page = FindUnique("48 8B C4 89 50 10 89 48 08 55 56 57 41 54 41 55 41 56 41 57 48 8D A8 ?? ?? FF FF"))
         g_originalTreePage = reinterpret_cast<TreePageFn>(InstallHookChained(page, reinterpret_cast<void*>(&TreePageHook), 14));
     Log("skills: %s", g_originalTreePage ? "the skill tree's page is watched (every way to it counts as the Skills page)"
                                          : "the skill tree's page function not found: Skills tabs inside other screens are read from the menu's tab");
@@ -968,9 +973,9 @@ void DevDumpBody()
             const float* f = reinterpret_cast<const float*>(canvas);
             Log("dev skills: canvas zoom %.3f centre %.1f %.1f target %.1f %.1f shown %.1f %.1f from %.1f %.1f size %.1f %.1f "
                 "middle %.1f %.1f pivot %.1f %.1f scaled %.1f %.1f model %.1f %.1f widget %p",
-                f[0x10 / 4], f[0x20 / 4], f[0x24 / 4], f[0x30 / 4], f[0x34 / 4], f[0x1b0 / 4], f[0x1b4 / 4], f[0x1a8 / 4],
-                f[0x1ac / 4], f[0x1e8 / 4], f[0x1ec / 4], f[0x1f0 / 4], f[0x1f4 / 4], f[0x18c / 4], f[0x190 / 4],
-                f[0x1f8 / 4], f[0x1fc / 4], f[0x38 / 4], f[0x3c / 4], ReadAt<void*>(canvas, kCanvasWidget));
+                f[0x10 / 4], f[0x20 / 4], f[0x24 / 4], f[0x30 / 4], f[0x34 / 4], f[kCanvasShown / 4], f[kCanvasShown / 4 + 1], f[0x1a8 / 4],
+                f[0x1ac / 4], f[kCanvasSizeXY / 4], f[kCanvasSizeXY / 4 + 1], f[kCanvasMiddle / 4], f[kCanvasMiddle / 4 + 1], f[kCanvasPivot / 4], f[kCanvasPivot / 4 + 1],
+                f[kCanvasScaledShown / 4], f[kCanvasScaledShown / 4 + 1], f[0x38 / 4], f[0x3c / 4], ReadAt<void*>(canvas, kCanvasWidget));
             uint8_t* view = ReadAt<uint8_t*>(canvas, kCanvasWidget);
             if (view) {
                 const float* r = reinterpret_cast<const float*>(view + kWidgetRect);

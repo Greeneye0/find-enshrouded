@@ -116,6 +116,12 @@ ItemDesc Describe(uint32_t itemId);
 // The item's ItemInfo record (name key at +0x48), or null if the item databases don't know it.
 const uint8_t* ItemInfo(uint32_t itemId);
 
+// The game's G38Knowledge and g38_items::RecipeRegistry objects, once one of the hooked systems that read them has
+// run (null before; the recipe registry's system may only run with a crafting menu open). They belong to the world
+// that is loaded: read them guarded, a world left may have freed them.
+void* KnowledgeResource();
+void* RecipeRegistryResource();
+
 // --- inspection, for the dev bridge ---
 
 // The client registry, also outside a base: the one identified by Ready() or, before that,

@@ -57,7 +57,7 @@ Open the Skills page and press [b]Shift+F[/b] (LB+X on a controller) to search t
 [*]Start the game, stand inside one of your bases and press [b]Shift+F[/b].
 [/list]
 
-[b]Install by hand:[/b] Vortex does not know the Greeneye Loader yet.
+[b]Vortex:[/b] Mod Manager Download works with Vortex's Enshrouded extension 0.4.1 or newer, which puts the Greeneye Loader in place for you.
 
 [b]Linux (Steam Deck, Proton, Wine):[/b] after copying the files, rename [b]dbgcore.dll[/b] to [b]dinput8.dll[/b] (Wine never loads the name dbgcore.dll), then in Steam right-click Enshrouded > Properties > Launch Options and enter [b]WINEDLLOVERRIDES="dinput8=n,b" %command%[/b]. The full guide is [i]greeneye\linux\LINUX.txt[/i] in the download: Lutris, plain Wine, dedicated servers, and what to do when another mod already uses dinput8.dll.
 
@@ -121,6 +121,19 @@ If your frame rate drops while things glow, set [b]through_walls = icon[/b] in [
 [line]
 
 [size=4][b]Changelog[/b][/size]
+
+[b]1.2.22[/b]
+[list]
+[*]Works with the Enshrouded update of December 1, 2026: the glow stayed off, the skill search on the Skills pages found nothing, and the search box could keep the game's keys after it closed.
+[*]Find now reads what you've unlocked and every recipe straight from the game's own tables, so the first search after joining a world is ready sooner and no longer searches the game's memory.
+[*]The glow no longer draws over your character when you stand between the camera and the thing that glows.
+[*]Shift+F no longer opens Find while you type in the chat or in another mod's text box.
+[*]When Shift+F opens Find, the F no longer reaches the game as well.
+[*]The mouse wheel scrolls Find's list instead of switching your hotbar slot behind it.
+[*]A search opened in the inventory closes when the inventory closes.
+[*]Shift+Esc closes the search, as Esc does.
+[*]Comes with Greeneye Loader 1.2.5: installs with Vortex (Enshrouded extension 0.4.1 or newer) and runs on Linux (Steam Deck, Proton) as dinput8.dll: see greeneye\linux\LINUX.txt. Nothing changes on Windows.
+[/list]
 
 [b]1.2.21[/b]
 Reported bug fixed:
@@ -210,12 +223,6 @@ Fixed:
 [*]Highlights shook and slid, with doubles snapping back into place.
 [*]Some recipes you had unlocked showed as "not unlocked yet", such as Coconut Milk.
 [*]On screens taller than 16:9 (such as 2560x1600), clicks in the search box landed below the line you pointed at.
-[/list]
-
-[b]1.2.12[/b]
-Reported bugs fixed:
-[list]
-[*]On the Skills page, found skills didn't pulse and a single match didn't bring the view to it after you had changed world or server in the same session. The search itself still worked.
 [/list]
 
 [line]

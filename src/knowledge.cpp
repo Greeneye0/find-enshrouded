@@ -24,6 +24,50 @@ constexpr ULONGLONG kRescanMs = 60000; // full scans when none is found, at most
 // learned since is missing from them. Before one is called not unlocked, a full scan at most this often.
 constexpr ULONGLONG kFreshMs = 30000; // (a full scan takes 0.1-0.2 s: not on every search)
 
+void* g_source = nullptr; // the game's G38Knowledge
+bool g_fromGame = false;
+uint32_t g_gameEntries = 0;
+
+// The local player's knowledge map in the game's G38Knowledge: 1 read with *known set, 0 the table isn't usable
+// (not received yet, or not what was expected). Layout: re/atlas/knowledge-and-recipes.md (build 2026-11-04).
+int GameKnown(uint32_t id, bool* known, uint32_t* entries = nullptr)
+{
+    if (!g_source)
+        return 0;
+    __try {
+        auto* g = static_cast<const uint8_t*>(g_source);
+        auto* registry = *reinterpret_cast<const uint8_t* const*>(g + 0x08);
+        if (!registry || registry[0xd2] != 1) // the client's registry has the one slot, the local player's
+            return 0;
+        auto* slot = *reinterpret_cast<const uint8_t* const*>(registry + 0x98);
+        if (!slot || !slot[0x8a]) // the server hasn't sent it yet
+            return 0;
+        auto* bits = *reinterpret_cast<const uint64_t* const*>(slot + 0x08);
+        const uint64_t slots = *reinterpret_cast<const uint64_t*>(slot + 0x10);
+        auto* keys = *reinterpret_cast<const uint32_t* const*>(slot + 0x28);
+        auto* values = *reinterpret_cast<const uint64_t* const*>(slot + 0x40);
+        const uint32_t count = *reinterpret_cast<const uint32_t*>(slot + 0x54);
+        if (!bits || !keys || !values || slots < 16 || slots > (1u << 22) || (slots & (slots - 1)) || count > slots)
+            return 0;
+        if (entries)
+            *entries = count;
+        *known = false;
+        const uint64_t mask = slots - 1;
+        uint64_t i = id & mask;
+        for (uint64_t n = 0; n < slots; ++n, i = (i + 1) & mask) {
+            if (!(bits[i >> 6] >> (i & 63) & 1))
+                return 1; // an empty slot ends the probe: not in the table
+            if (keys[i] == id) {
+                *known = (values[i] & 1) != 0;
+                return 1;
+            }
+        }
+        return 1;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 0;
+    }
+}
+
 std::vector<uintptr_t> g_runs; // where the arrays were found
 std::unordered_set<uint32_t> g_known;
 bool g_ready = false;
@@ -63,17 +107,60 @@ void ScanRegion(const uint32_t* lo, const uint32_t* hi, bool (*isRecipe)(uint32_
     }
 }
 
-void ScanPool(bool (*isRecipe)(uint32_t), std::vector<uintptr_t>& out)
+// A scan in slices: where it is, what it found, and what it cost.
+struct Scan {
+    bool active = false;
+    uintptr_t at = 0;
+    // The region `at` is in, asked for once: VirtualQuery walks the whole region to size it, about 2 ms for the
+    // pool's large ones, which tripled the cost of 2 ms slices (2026-11-25).
+    uintptr_t regionLo = 0, regionEnd = 0;
+    bool regionReadable = false;
+    std::vector<uintptr_t> found;
+    ULONGLONG started = 0;
+    double workMs = 0;
+    int steps = 0;
+};
+Scan g_scan;
+bool g_wanted = false;
+
+double NowMs()
 {
-    MEMORY_BASIC_INFORMATION mbi{};
-    auto* base = reinterpret_cast<const uint8_t*>(kPool);
-    for (const uint8_t* at = base; VirtualQuery(at, &mbi, sizeof(mbi)) && mbi.AllocationBase == base;
-         at = static_cast<const uint8_t*>(mbi.BaseAddress) + mbi.RegionSize) {
-        if (mbi.State != MEM_COMMIT || (mbi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) || !(mbi.Protect & (PAGE_READONLY | PAGE_READWRITE)))
-            continue;
-        auto* lo = static_cast<const uint32_t*>(mbi.BaseAddress);
-        ScanRegion(lo, lo + mbi.RegionSize / 4, isRecipe, out);
+    static LARGE_INTEGER f;
+    if (!f.QuadPart)
+        QueryPerformanceFrequency(&f);
+    LARGE_INTEGER t;
+    QueryPerformanceCounter(&t);
+    return 1000.0 * static_cast<double>(t.QuadPart) / static_cast<double>(f.QuadPart);
+}
+
+// As ScanRegion, from p, until the time is up: returns where it stopped (hi: the region is done). It only stops
+// between runs, at a zero, so a run is never cut in two.
+const uint32_t* ScanSome(const uint32_t* lo, const uint32_t* p, const uint32_t* hi, bool (*isRecipe)(uint32_t),
+                         std::vector<uintptr_t>& out, double deadline)
+{
+    __try {
+        size_t seen = 0, checkedAt = 0;
+        while (p < hi) {
+            if (!*p) {
+                ++p;
+                ++seen;
+                if (seen - checkedAt >= 0x40000) { // every MB or so
+                    checkedAt = seen;
+                    if (NowMs() >= deadline)
+                        return p;
+                }
+                continue;
+            }
+            const uint32_t* s = p;
+            while (p < hi && *p)
+                ++p;
+            seen += static_cast<size_t>(p - s);
+            if (static_cast<size_t>(p - s) >= kMinRun && (s == lo || !s[-1]) && RunAt(s, p, isRecipe))
+                out.push_back(reinterpret_cast<uintptr_t>(s));
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
     }
+    return hi;
 }
 
 // Adds the run at start if it is still knowledge; false if it no longer is.
@@ -99,41 +186,115 @@ bool Take(uintptr_t start, bool (*isRecipe)(uint32_t))
 
 } // namespace
 
-bool Refresh(bool (*isRecipe)(uint32_t), bool full)
+void SetSource(void* g38Knowledge) { g_source = g38Knowledge; }
+bool FromGame() { return g_fromGame; }
+
+bool Refresh(bool (*isRecipe)(uint32_t))
 {
+    bool any = false;
+    uint32_t entries = 0;
+    const bool fromGame = GameKnown(0, &any, &entries) == 1;
+    if (fromGame != g_fromGame || (fromGame && !g_gameEntries))
+        Log(fromGame ? "knowledge: read from the game's own table (%u entries), no memory search" : "knowledge: the game's own table isn't there (yet): searching memory instead", entries);
+    g_fromGame = fromGame;
+    g_gameEntries = entries;
+    if (fromGame) {
+        g_wanted = false;
+        g_ready = true;
+        return true;
+    }
     g_known.clear();
     std::vector<uintptr_t> kept;
-    if (!full)
-        for (uintptr_t r : g_runs)
-            if (Take(r, isRecipe))
-                kept.push_back(r);
-    if (full || (kept.empty() && (!g_lastScan || GetTickCount64() - g_lastScan >= kRescanMs))) {
-        ULONGLONG start = GetTickCount64();
-        g_lastScan = start;
-        std::vector<uintptr_t> found;
-        ScanPool(isRecipe, found);
-        for (uintptr_t r : found)
-            if (Take(r, isRecipe))
-                kept.push_back(r);
-        Log("knowledge: %zu arrays, %zu ids (%llu ms)", kept.size(), g_known.size(), GetTickCount64() - start);
-    }
+    for (uintptr_t r : g_runs)
+        if (Take(r, isRecipe))
+            kept.push_back(r);
+    if (kept.empty() && (!g_lastScan || GetTickCount64() - g_lastScan >= kRescanMs))
+        g_wanted = true;
     g_runs = kept;
     g_ready = !g_runs.empty();
     return g_ready;
 }
 
+bool ScanPending() { return g_wanted || g_scan.active; }
+
+bool ScanStep(bool (*isRecipe)(uint32_t), double budgetMs)
+{
+    if (!g_scan.active) {
+        if (!g_wanted)
+            return false;
+        g_wanted = false;
+        g_scan = Scan{};
+        g_scan.active = true;
+        g_scan.at = kPool;
+        g_scan.started = GetTickCount64();
+    }
+    const double begin = NowMs(), deadline = begin + budgetMs;
+    auto* base = reinterpret_cast<const uint8_t*>(kPool);
+    bool done = false;
+    for (;;) {
+        if (g_scan.at >= g_scan.regionEnd) { // a new region
+            MEMORY_BASIC_INFORMATION mbi{};
+            if (!VirtualQuery(reinterpret_cast<void*>(g_scan.at), &mbi, sizeof(mbi)) || mbi.AllocationBase != base) {
+                done = true;
+                break;
+            }
+            g_scan.regionLo = reinterpret_cast<uintptr_t>(mbi.BaseAddress);
+            g_scan.regionEnd = g_scan.regionLo + mbi.RegionSize;
+            g_scan.regionReadable = mbi.State == MEM_COMMIT && !(mbi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) &&
+                                    (mbi.Protect & (PAGE_READONLY | PAGE_READWRITE));
+            if (g_scan.at < g_scan.regionLo)
+                g_scan.at = g_scan.regionLo;
+        }
+        if (g_scan.regionReadable) { // (freed since it was asked: the read faults and the rest of the region is skipped)
+            auto* lo = reinterpret_cast<const uint32_t*>(g_scan.regionLo);
+            auto* hi = lo + (g_scan.regionEnd - g_scan.regionLo) / 4;
+            const uint32_t* stopped = ScanSome(lo, reinterpret_cast<const uint32_t*>(g_scan.at), hi, isRecipe, g_scan.found, deadline);
+            if (stopped < hi) { // the time is up
+                g_scan.at = reinterpret_cast<uintptr_t>(stopped);
+                break;
+            }
+        }
+        g_scan.at = g_scan.regionEnd;
+        if (NowMs() >= deadline)
+            break;
+    }
+    g_scan.workMs += NowMs() - begin;
+    ++g_scan.steps;
+    if (!done)
+        return false;
+    g_known.clear();
+    std::vector<uintptr_t> kept;
+    for (uintptr_t r : g_scan.found)
+        if (Take(r, isRecipe))
+            kept.push_back(r);
+    g_runs = kept;
+    g_ready = !g_runs.empty();
+    g_lastScan = GetTickCount64();
+    Log("knowledge: %zu arrays, %zu ids (%.0f ms of work in %d slices over %llu ms)", kept.size(), g_known.size(), g_scan.workMs,
+        g_scan.steps, g_lastScan - g_scan.started);
+    g_scan = Scan{};
+    return true;
+}
+
 bool Ready() { return g_ready; }
 
-bool Known(uint32_t id) { return g_known.count(id) != 0; }
+bool Known(uint32_t id)
+{
+    bool known = false;
+    if (g_fromGame && GameKnown(id, &known) == 1)
+        return known;
+    return g_known.count(id) != 0;
+}
 
-bool KnownAfterRescan(uint32_t id, bool (*isRecipe)(uint32_t))
+bool KnownOrAsk(uint32_t id)
 {
     if (Known(id))
         return true;
-    if (g_lastScan && GetTickCount64() - g_lastScan < kFreshMs)
-        return false;
-    Refresh(isRecipe, true);
-    return Known(id);
+    if (g_fromGame)
+        return false; // the game's table is always current
+    if (!g_lastScan || GetTickCount64() - g_lastScan >= kFreshMs)
+        g_wanted = true;
+    return false;
 }
 
 } // namespace knowledge

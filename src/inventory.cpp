@@ -89,6 +89,33 @@ constexpr int kMaxItemDbs = 8;
 std::atomic<void*> g_itemDbs[kMaxItemDbs]; // every database the game looked items up in
 void* g_registry = nullptr;
 
+// The game's own G38Knowledge (what the player has unlocked) and g38_items::RecipeRegistry: global ECS resources, kept
+// as pointers in the state of every system that reads them (state + 0x4c0, in the order of the system's definition;
+// count at state + 0x7a8). Read from the systems hooked here, so Find needn't search the game's memory for either
+// (re/atlas/knowledge-and-recipes.md, 2026-11-25).
+struct ResourceSlot { int index = -1, count = 0; };
+ResourceSlot g_knowledgeSlots[2], g_recipeSlot; // G38Knowledge in client_cursor and unlocked_recipes_ui; the registry in the latter
+std::atomic<void*> g_knowledge{nullptr}, g_recipeRegistry{nullptr};
+constexpr size_t kStateResources = 0x4c0, kStateResourceCount = 0x7a8;
+
+void CaptureResources(void* iter)
+{
+    __try {
+        uint8_t* state = *static_cast<uint8_t**>(iter);
+        if (!state)
+            return;
+        const int n = state[kStateResourceCount];
+        for (const ResourceSlot& slot : g_knowledgeSlots)
+            if (slot.index >= 0 && slot.count == n)
+                if (void* p = *reinterpret_cast<void**>(state + kStateResources + 8 * slot.index))
+                    g_knowledge.store(p, std::memory_order_relaxed);
+        if (g_recipeSlot.index >= 0 && g_recipeSlot.count == n)
+            if (void* p = *reinterpret_cast<void**>(state + kStateResources + 8 * g_recipeSlot.index))
+                g_recipeRegistry.store(p, std::memory_order_relaxed);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+}
+
 void ViewInitHookBody(void* iter, void* view, uint32_t size);
 void ViewInitHook(void* iter, void* view, uint32_t size)
 {
@@ -119,6 +146,7 @@ void ViewInitHookBody(void* iter, void* view, uint32_t size)
         }
     }
     g_originalViewInit(iter, view, size);
+    CaptureResources(iter);
 }
 
 uint8_t* ItemLookupHookBody(uint32_t itemId, void* itemDb);
@@ -447,11 +475,19 @@ bool Init()
     // ViewInit itself stays as it is (XHL's Area Harvest disassembles it and backs out when it
     // starts with a hook): only these client systems' calls to it go through ViewInitHook. Each
     // works on the local player's or the chests' inventories, so its registry is one Find needs.
+    // unlocked_recipes_ui is there for the two resources it reads (above), not for its registry.
     static const char* const systems[] = {"client_cursor", "setup_actionbar", "local_player_ui_render_setup",
-                                          "render_collection_models", "inventory_setup", "inventory_setup_init"};
+                                          "render_collection_models", "inventory_setup", "inventory_setup_init",
+                                          "unlocked_recipes_ui"};
     int calls, found;
-    g_originalViewInit = static_cast<ViewInitFn>(RedirectSystemCalls(viewInit, systems, 6, reinterpret_cast<void*>(&ViewInitHook), calls, found));
-    Log("inventory hooks %s; ViewInit: %d calls redirected from %d of 6 systems", chained ? "chained with another mod's (Quick Deposit, Creative Mode)" : "installed", g_originalViewInit ? calls : 0, found);
+    g_originalViewInit = static_cast<ViewInitFn>(RedirectSystemCalls(viewInit, systems, 7, reinterpret_cast<void*>(&ViewInitHook), calls, found));
+    Log("inventory hooks %s; ViewInit: %d calls redirected from %d of 7 systems", chained ? "chained with another mod's (Quick Deposit, Creative Mode)" : "installed", g_originalViewInit ? calls : 0, found);
+    SystemResourceIndex("client_cursor", "G38Knowledge", g_knowledgeSlots[0].index, g_knowledgeSlots[0].count);
+    SystemResourceIndex("unlocked_recipes_ui", "G38Knowledge", g_knowledgeSlots[1].index, g_knowledgeSlots[1].count);
+    SystemResourceIndex("unlocked_recipes_ui", "g38_items::RecipeRegistry", g_recipeSlot.index, g_recipeSlot.count);
+    Log("resources: the player's knowledge is entry %d of %d (client_cursor) and %d of %d (unlocked_recipes_ui), the recipe registry %d of %d",
+        g_knowledgeSlots[0].index, g_knowledgeSlots[0].count, g_knowledgeSlots[1].index, g_knowledgeSlots[1].count,
+        g_recipeSlot.index, g_recipeSlot.count);
     if (!g_originalItemLookup || !g_originalViewInit) {
         Log("inventory hooks failed");
         return false;
@@ -1168,6 +1204,9 @@ int DropPlants(void* client, uint32_t* ids, int n)
     lastDropped = dropped;
     return kept;
 }
+
+void* KnowledgeResource() { return g_knowledge.load(std::memory_order_relaxed); }
+void* RecipeRegistryResource() { return g_recipeRegistry.load(std::memory_order_relaxed); }
 
 const uint8_t* ItemInfo(uint32_t itemId)
 {

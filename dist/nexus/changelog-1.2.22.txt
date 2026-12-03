@@ -1,0 +1,9 @@
+Works with the Enshrouded update of December 1, 2026: the glow stayed off, the skill search on the Skills pages found nothing, and the search box could keep the game's keys after it closed.
+Find now reads what you've unlocked and every recipe straight from the game's own tables, so the first search after joining a world is ready sooner and no longer searches the game's memory.
+The glow no longer draws over your character when you stand between the camera and the thing that glows.
+Shift+F no longer opens Find while you type in the chat or in another mod's text box.
+When Shift+F opens Find, the F no longer reaches the game as well.
+The mouse wheel scrolls Find's list instead of switching your hotbar slot behind it.
+A search opened in the inventory closes when the inventory closes.
+Shift+Esc closes the search, as Esc does.
+Comes with Greeneye Loader 1.2.5: installs with Vortex (Enshrouded extension 0.4.1 or newer) and runs on Linux (Steam Deck, Proton) as dinput8.dll: see greeneye\linux\LINUX.txt. Nothing changes on Windows.

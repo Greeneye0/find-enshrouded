@@ -124,13 +124,13 @@ size_t kUiValueSize = 0x28, kUiValueLoca = 0, kUiValueValue = 8; // ImpactUiValu
 
 void ReadItemLayout()
 {
-    kClientWorld = reflect::FromCode("ClientWorld", "8B 8F ?? ?? ?? ?? 33 DB 0F 10 72 04", 2, "83 B9 ?? ?? ?? ?? 00 8B FA 48 8B D9", 2, 0x47d4e0);
-    kClientPlayer = reflect::FromCode("ClientPlayer", "39 BF ?? ?? ?? ?? 75 ?? 4C 39 7C 24 58", 2, "8D 8F ?? ?? ?? ?? E8 ?? ?? ?? ?? 89 43 10", 2, 0x466b44);
-    kUiClientPerks = reflect::FromCode("UiClientPerks", "8B 92 ?? ?? ?? ?? 41 8B 4D 00 E8 ?? ?? ?? ??", 2, "8B 92 ?? ?? ?? ?? 41 8B 0F E8 ?? ?? ?? ?? 48 85 C0", 2, 0x466800);
+    kClientWorld = reflect::FromCode("ClientWorld", "8B 8F ?? ?? ?? ?? 33 DB 0F 10 72 04", 2, "83 B9 ?? ?? ?? ?? 00 8B FA 48 8B D9", 2, 0x480af0);
+    kClientPlayer = reflect::FromCode("ClientPlayer", "39 BF ?? ?? ?? ?? 75 ?? 4C 39 7C 24 58", 2, "8D 8F ?? ?? ?? ?? E8 ?? ?? ?? ?? 89 43 10", 2, 0x46a154);
+    kUiClientPerks = reflect::FromCode("UiClientPerks", "8B 92 ?? ?? ?? ?? 41 8B 4D 00 E8 ?? ?? ?? ??", 2, "8B 92 ?? ?? ?? ?? 41 8B 0F E8 ?? ?? ?? ?? 48 85 C0", 2, 0x469e10);
     kUiScreen = reflect::FromCode("UiScreen", "80 BB ?? ?? ?? ?? 30 74 ?? 45 32 F6", 2, "80 BF ?? ?? ?? ?? 01 75 ?? 4D 85 C0", 2, 0x1cd8);
-    kWorldPlayerPos = reflect::FromCode("WorldPlayerPos", "11 8F ?? ?? ?? ?? 4D 89 AF ?? ?? ?? ??", 2, "89 BB ?? ?? ?? ?? 48 89 BB ?? ?? ?? ?? 48 89 BB ?? ?? ?? ?? C7 83 ?? ?? ?? ?? 00 00 80 3F", 2, 0x2c18);
-    kWorldPermissions = reflect::FromCode("WorldPermissions", "89 84 33 ?? ?? ?? ?? 49 8B 86 ?? ?? ?? ??", 3, "8D 97 ?? ?? ?? ?? 49 8B 0C 24 E8 ?? ?? ?? ??", 2, 0x2c68);
-    kWorldBases = reflect::FromCode("WorldBases", "89 87 ?? ?? ?? ?? 49 8B 04 24 48 89 44 24 60", 2, "8B 8E ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8B 4E 08", 2, 0x3ec8);
+    kWorldPlayerPos = reflect::FromCode("WorldPlayerPos", "11 8F ?? ?? ?? ?? 4D 89 AF ?? ?? ?? ??", 2, "89 BB ?? ?? ?? ?? 48 89 BB ?? ?? ?? ?? 48 89 BB ?? ?? ?? ?? C7 83 ?? ?? ?? ?? 00 00 80 3F", 2, 0x2c68);
+    kWorldPermissions = reflect::FromCode("WorldPermissions", "89 84 2B ?? ?? ?? ?? 49 8B 87 ?? ?? ?? ??", 3, "8D 97 ?? ?? ?? ?? 49 8B 0C 24 E8 ?? ?? ?? ??", 2, 0x2cb8);
+    kWorldBases = reflect::FromCode("WorldBases", "89 87 ?? ?? ?? ?? 49 8B 04 24 48 89 44 24 60", 2, "48 8B ?? ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8B ?? 08 E8 ?? ?? ?? ?? 48 8B ?? ?? 3E 00 00", 3, 0x3f18);
     ui::ClientViewOffset(); // resolved here, not on first use in a render job
     kUiValueSize = reflect::Size("keen::ImpactUiValue", 0x28);
     kUiValueLoca = reflect::Offset("keen::ImpactUiValue", "locaId", 0);
@@ -164,7 +164,7 @@ void* GameClient()
     void* app = g_app;
     if (!app)
         return nullptr;
-    void* ui = At<void*>(app, 0x352a0);
+    void* ui = At<void*>(app, 0x358e0) /* 0x352a0 before the 2026-12-01 patch */;
     return ui ? At<void*>(ui, 0x1b8) : nullptr;
 }
 
@@ -739,18 +739,23 @@ std::vector<std::pair<std::string, uint8_t>> ItemGroups(uint32_t itemId, const s
     return groups;
 }
 
+const uint8_t* g_recipeSeed = nullptr; // a record of the game data the recipes are searched in, once an index found one
+
 // The NPCs and crafting stations of the base light up for the items their recipes make, also
 // items no chest holds ("can be made here").
 void AddCrafters(Index& ix, std::map<uint32_t, size_t>& byItem)
 {
-    if (!recipes::Loaded()) {
-        // The recipes are in the same game data as the item records.
-        const uint8_t* info = byItem.empty() ? nullptr : inv::ItemInfo(byItem.begin()->first);
-        if (!recipes::Load(info))
-            return;
+    if (!recipes::Loaded() && !recipes::LoadFromRegistry(inv::RecipeRegistryResource())) {
+        // The game's own recipe registry wasn't to be had (its system hasn't run yet). The recipes are in the same
+        // game data as the item records: finding them there takes half a second of searching, so it is done a slice
+        // a frame (BackgroundWork) and the index is built again when they are there.
+        if (const uint8_t* info = byItem.empty() ? nullptr : inv::ItemInfo(byItem.begin()->first))
+            g_recipeSeed = info;
+        return;
     }
+    knowledge::SetSource(inv::KnowledgeResource());
     double c0 = DevMs();
-    bool knows = knowledge::Refresh(recipes::IsRecipe);
+    bool knows = knowledge::Refresh(recipes::IsRecipe); // (asks for a scan, in slices too, when it has nothing)
     double c1 = DevMs();
     std::map<size_t, bool> unlocked; // entries with crafters: whether one of them can make it
     std::map<size_t, std::vector<uint32_t>> recipeIds; // ...and the recipes that would
@@ -793,7 +798,7 @@ void AddCrafters(Index& ix, std::map<uint32_t, size_t>& byItem)
     for (auto& [entry, can] : unlocked) {
         if (knows && !can)
             for (uint32_t id : recipeIds[entry])
-                if ((can = knowledge::KnownAfterRescan(id, recipes::IsRecipe)))
+                if ((can = knowledge::KnownOrAsk(id)))
                     break;
         ix.entries[entry].locked = knows && !can;
     }
@@ -1069,6 +1074,8 @@ Index BuildSkillIndex()
     return ix;
 }
 
+double g_indexMs = 0; // how long the last index took to build
+
 // The skills on the Skills page, the base's chests anywhere else.
 Index BuildAny()
 {
@@ -1077,7 +1084,8 @@ Index BuildAny()
     QueryPerformanceCounter(&a);
     Index ix = skills::IsScreen(Screen()) ? BuildSkillIndex() : BuildIndex();
     QueryPerformanceCounter(&b);
-    DevLog("  index built in %.0f ms", 1000.0 * (b.QuadPart - a.QuadPart) / f.QuadPart);
+    g_indexMs = 1000.0 * (b.QuadPart - a.QuadPart) / f.QuadPart;
+    DevLog("  index built in %.0f ms", g_indexMs);
     return ix;
 }
 
@@ -1382,14 +1390,20 @@ HWND GameWindow()
 
 // The mouse wheel scrolls the list: the game window's procedure is replaced while the search
 // is open and the wheel is taken from it (the game would zoom the camera).
+// The game also reads the wheel as raw input (WM_INPUT): KeyHookProc takes that one while g_wheelTaken is set
+// (the map mod's live view turned the hotbar through it, 2026-11-29). Windows sends each turn both ways, so a
+// WM_MOUSEWHEEL counts only when no raw wheel came lately; it is kept from the game either way.
 std::atomic<int> g_wheel{0};
+std::atomic<bool> g_wheelTaken{false};
+std::atomic<ULONGLONG> g_rawWheelAt{0};
 HWND g_wheelWindow = nullptr;
 WNDPROC g_previousProc = nullptr;
 
 LRESULT CALLBACK SearchWindowProc(HWND hwnd, UINT message, WPARAM wp, LPARAM lp)
 {
     if (message == WM_MOUSEWHEEL) {
-        g_wheel += GET_WHEEL_DELTA_WPARAM(wp);
+        if (GetTickCount64() - g_rawWheelAt.load() >= 1000)
+            g_wheel += GET_WHEEL_DELTA_WPARAM(wp);
         return 0;
     }
     return CallWindowProcW(g_previousProc, hwnd, message, wp, lp);
@@ -1411,8 +1425,10 @@ void CatchWheel(bool on)
         if (!SetWindowLongPtrW(hwnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(&SearchWindowProc)) && GetLastError())
             return;
         g_wheelWindow = hwnd;
+        g_wheelTaken = true;
         return;
     }
+    g_wheelTaken = false;
     // Only put the old procedure back if nobody replaced ours in the meantime.
     if (reinterpret_cast<WNDPROC>(GetWindowLongPtrW(g_wheelWindow, GWLP_WNDPROC)) == &SearchWindowProc)
         SetWindowLongPtrW(g_wheelWindow, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(g_previousProc));
@@ -2067,16 +2083,36 @@ bool Edge(int slot, bool down)
 HHOOK g_keyHook = nullptr;
 std::atomic<bool> g_hotkeyArrived{false};
 bool g_rawShift = false, g_rawCtrl = false, g_rawAlt = false; // modifiers held, from the same input
+// Set by Tick every frame the open key would open the search (closed, a screen it opens on, nothing typed, the game in
+// front). Only then is its key kept from the game: Shift+F while sprinting opened Find and also gave the game its F
+// (the key audit of 2026-11-29). Anywhere else the key is the game's, or a capital F typed somewhere.
+std::atomic<ULONGLONG> g_openKeyLiveAt{0};
+
+bool OpenKeyLive()
+{
+    return GetTickCount64() - g_openKeyLiveAt.load() < 250;
+}
+
+// One of the open binding's keyboard chords (mouse buttons aside) has vk as its key, with exactly these modifiers.
+bool OpenChord(UINT vk, bool shift, bool ctrl, bool alt)
+{
+    for (int i = 0; i < g_keys.open.keyCount; ++i) {
+        const greeneye::input::KeyChord& key = g_keys.open.keys[i];
+        if (key.vk > VK_XBUTTON2 && vk == key.vk && shift == key.shift && ctrl == key.ctrl && alt == key.alt)
+            return true;
+    }
+    return false;
+}
 
 LRESULT CALLBACK KeyHookProc(int code, WPARAM wp, LPARAM lp)
 {
     hot::Lease lease;
-    auto* m = reinterpret_cast<const MSG*>(lp);
+    auto* m = reinterpret_cast<MSG*>(lp);
     if (lease && code == HC_ACTION && wp == PM_REMOVE && m->message == WM_INPUT) {
         RAWINPUT raw;
         UINT size = sizeof(raw);
-        if (GetRawInputData(reinterpret_cast<HRAWINPUT>(m->lParam), RID_INPUT, &raw, &size, sizeof(RAWINPUTHEADER)) != UINT(-1) &&
-            raw.header.dwType == RIM_TYPEKEYBOARD) {
+        const bool got = GetRawInputData(reinterpret_cast<HRAWINPUT>(m->lParam), RID_INPUT, &raw, &size, sizeof(RAWINPUTHEADER)) != UINT(-1);
+        if (got && raw.header.dwType == RIM_TYPEKEYBOARD) {
             bool down = !(raw.data.keyboard.Flags & RI_KEY_BREAK);
             USHORT vk = raw.data.keyboard.VKey;
             if (vk == VK_SHIFT || vk == VK_LSHIFT || vk == VK_RSHIFT)
@@ -2085,13 +2121,21 @@ LRESULT CALLBACK KeyHookProc(int code, WPARAM wp, LPARAM lp)
                 g_rawCtrl = down;
             else if (vk == VK_MENU || vk == VK_LMENU || vk == VK_RMENU)
                 g_rawAlt = down;
-            else if (down)
-                for (int i = 0; i < g_keys.open.keyCount; ++i) {
-                    const greeneye::input::KeyChord& key = g_keys.open.keys[i];
-                    if (vk == key.vk && g_rawShift == key.shift && g_rawCtrl == key.ctrl && g_rawAlt == key.alt)
-                        g_hotkeyArrived = true;
-                }
+            else if (down && OpenChord(vk, g_rawShift, g_rawCtrl, g_rawAlt)) {
+                g_hotkeyArrived = true; // (Tick decides whether it opens)
+                if (OpenKeyLive())
+                    m->message = WM_NULL; // the press (and its repeats) opens the search: kept from the game; the release is not
+            }
+        } else if (got && raw.header.dwType == RIM_TYPEMOUSE && (raw.data.mouse.usButtonFlags & RI_MOUSE_WHEEL) && g_wheelTaken.load()) {
+            g_wheel += static_cast<SHORT>(raw.data.mouse.usButtonData); // the open search's list scrolls; the hotbar doesn't turn
+            g_rawWheelAt = GetTickCount64();
+            if (!(raw.data.mouse.usButtonFlags & ~RI_MOUSE_WHEEL)) // (a button press or release in the same event goes on to the game)
+                m->message = WM_NULL;
         }
+    } else if (lease && code == HC_ACTION && wp == PM_REMOVE && (m->message == WM_KEYDOWN || m->message == WM_SYSKEYDOWN) &&
+               OpenKeyLive() &&
+               OpenChord(static_cast<UINT>(m->wParam), GetKeyState(VK_SHIFT) < 0, GetKeyState(VK_CONTROL) < 0, GetKeyState(VK_MENU) < 0)) {
+        m->message = WM_NULL; // the same press as a key message (and so no WM_CHAR either)
     }
     return CallNextHookEx(nullptr, code, wp, lp);
 }
@@ -2182,6 +2226,47 @@ bool g_requestPending = false;
 
 void DrawReskillHints(); // the Reskill page's bottom bar, with Find's tip
 
+// A key held, for the open search's own keys. KeyDown (input_binds.h) turns every key off while someone types, and
+// Find's own field tells the other mods it is typed in (NoteTyping), so its own keys read the keyboard directly.
+bool OwnKeyDown(int vk)
+{
+#ifdef GREENEYE_INPUT_TEST
+    if (const greeneye::input::TestOverlay* o = greeneye::input::Overlay(); o && vk >= 0 && vk < 256 && o->keys[vk])
+        return true;
+#endif
+    return (GetAsyncKeyState(vk) & 0x8000) != 0;
+}
+
+// The binding held, a chord without modifiers matching with any held: Shift+Esc closes the search right after Shift+F
+// (ChordHeld matches modifiers exactly, so Esc alone missed while Shift was still down).
+template <typename Held>
+bool DialogKeyHeld(const greeneye::input::Binding& b, Held&& held)
+{
+    if (greeneye::input::KeysHeld(b, held))
+        return true;
+    for (int i = 0; i < b.keyCount; ++i) {
+        const greeneye::input::KeyChord& c = b.keys[i];
+        if (c.vk && !c.shift && !c.ctrl && !c.alt && held(int(c.vk)))
+            return true;
+    }
+    return false;
+}
+
+// The open key acts: playing, in the inventory or on the Skills page, and nothing typed anywhere: not the game's chat
+// (its own screen, 43) or any other text field of the game (the shared edit flag, as the map mod's PlayKeysFree reads
+// it), and no other mod's text box (SomeoneTyping: the map mod's search box sits on the play screen).
+bool OpenScreenOk(int screen)
+{
+    return screen == kScreenPlaying || screen == kScreenInventory || skills::IsScreen(screen);
+}
+
+bool NothingTyped()
+{
+    return !greeneye::input::SomeoneTyping() && ui::TextInputFlag() <= 0;
+}
+
+int g_openScreen = -1; // the screen the search opened on
+
 void Tick()
 {
     if (g_tracePending) {
@@ -2241,23 +2326,33 @@ void Tick()
     bool down = focused && (KeysHeld(g_keys.open, held) || PadHeld(g_keys.open, pad));
     HookKeys(true);
     bool arrived = g_hotkeyArrived.exchange(false); // a press too short for the check above
-    bool pressed = (down && !g_keyWasDown) || (arrived && focused);
+    // (the raw input path asks about typing too: it never did, and a capital F typed in the map mod's search box opened
+    // Find; KeyDown above already leaves keys out while a mod's box is typed in)
+    const bool openFree = focused && NothingTyped();
+    bool pressed = (down && !g_keyWasDown) || (arrived && openFree);
     g_keyWasDown = down;
+    if (!g_open && openFree && OpenScreenOk(Screen()))
+        g_openKeyLiveAt = GetTickCount64(); // the open key acts here: KeyHookProc keeps its press from the game
+    bool openNeedsFocus = true; // (the dev bridge's FindDialogTest opens without focus)
 #ifdef FIND_DEV
     g_dialogTest.screen = Screen();
     g_dialogTest.typing = ui::TextInputFlag();
     if (g_dialogTest.open) {
         g_dialogTest.open = false;
         if (!g_open && (g_dialogTest.screen == kScreenPlaying || g_dialogTest.screen == kScreenInventory ||
-                        skills::IsScreen(g_dialogTest.screen)))
+                        skills::IsScreen(g_dialogTest.screen))) {
             g_openPending = true;
+            openNeedsFocus = false;
+        }
     }
 #endif
     // Only while playing, in the inventory or on the Skills page: not while typing in chat (43),
     // renaming (47), a signpost (19) or any other screen, where Shift+F is just a capital F.
     if (pressed && !g_open) {
         int screen = Screen();
-        if (screen == kScreenPlaying || screen == kScreenInventory || skills::IsScreen(screen))
+        if (!openFree)
+            DevLog("hotkey: pressed while something is typed in, Find doesn't open");
+        else if (OpenScreenOk(screen))
             g_openPending = true;
         else if (static bool seen[256]; screen >= 0 && screen < 256 && !seen[screen]) {
             seen[screen] = true;
@@ -2265,8 +2360,16 @@ void Tick()
         }
     }
     // Open when the key comes up, so its letter has already gone to the game, not the field.
-    if (g_openPending && !PartsHeld(g_keys.open, held, pad)) {
+    // (OwnKeyDown: the key's physical state, typed in somewhere or not)
+    if (g_openPending && !PartsHeld(g_keys.open, OwnKeyDown, pad)) {
         g_openPending = false;
+        // A second look at the screen: the press was checked, but the release can come much later (LB held on a
+        // controller), by when the player may be on the map, in a menu or typing in chat. Find opened there.
+        if (const int screen = Screen(); !OpenScreenOk(screen) || (!focused && openNeedsFocus) || !NothingTyped()) {
+            Log("hotkey: released on screen %d%s, the search doesn't open", screen, focused ? "" : " without focus");
+            return;
+        }
+        g_openScreen = Screen();
         strings::Detect(); // the game's language (it can be changed in the game)
         if (static bool logged = false; !logged) {
             logged = true;
@@ -2302,7 +2405,8 @@ void Tick()
         if (g_index.skills)
             CatchWheel(true); // the wheel scrolls the list, not the skill tree's zoom
         ShowMessage();
-        Log("search opened%s: %s", g_index.skills ? " on the Skills page" : "", g_index.ok ? "index ready" : g_index.why.c_str());
+        Log("search opened%s: %s (built in %.0f ms%s)", g_index.skills ? " on the Skills page" : "", g_index.ok ? "index ready" : g_index.why.c_str(),
+            g_indexMs, !recipes::Loaded() ? "; recipes still being read" : knowledge::ScanPending() ? "; unlocked recipes being read again" : "");
         if (g_index.ok && !g_index.skills)
         {
             int groups = 0;
@@ -2322,6 +2426,10 @@ void Tick()
     if (!g_open)
         return;
     ShowTips();
+    // The search has the keyboard: every mod's keyboard hotkeys stay off meanwhile (input_binds.h; the shared tick lapses
+    // 250 ms after the last frame of the search). Find's own keys below read the keyboard through OwnKeyDown.
+    NoteTyping();
+    auto own = [](int vk) { return OwnKeyDown(vk); };
 
     if (g_openedInventory && Screen() == kScreenBehindSearch)
         g_screenReached = true;
@@ -2331,7 +2439,7 @@ void Tick()
     }
     // The screen the search opened was closed (Escape): close with it.
     // (Only once it was there: a screen that closes itself right away must not close the search.)
-    bool escape = focused && (KeysHeld(g_keys.close, held) || PadHeld(g_keys.close, pad));
+    bool escape = focused && (DialogKeyHeld(g_keys.close, own) || PadHeld(g_keys.close, pad));
     bool escapePressed = escape && !g_escapeWasDown;
     if (escapePressed) g_escapeAt = GetTickCount64();
     g_escapeWasDown = escape;
@@ -2359,6 +2467,13 @@ void Tick()
         CloseSearch(" (Skills page closed)");
         return;
     }
+    // Opened in the inventory, which closed under it (Tab, I, the game's own close): the search stayed up on the play
+    // screen, the controller's Up, Down, B and Y still kept from the game (the key audit of 2026-11-29).
+    if (const int screen = Screen(); !g_openedInventory && !g_index.skills && screen >= 0 && screen != g_openScreen &&
+                                     GetTickCount64() - g_openedAt > 500) {
+        CloseSearch(" (inventory closed)");
+        return;
+    }
     size_t len;
     const char* raw = ui::DialogText(g_dialog, &len);
     std::string text(raw ? raw : "", raw ? len : 0);
@@ -2367,7 +2482,7 @@ void Tick()
     if (!g_index.ok) {
         ui::DisableDialogField();
         ui::SetDialogCheckbox(g_dialog, false, g_exact, "", g_keys.exact);
-        if (r == 2 || Edge(4, focused && (KeysHeld(g_keys.confirm, held) || PadHeld(g_keys.confirm, pad)))) {
+        if (r == 2 || Edge(4, focused && (DialogKeyHeld(g_keys.confirm, own) || PadHeld(g_keys.confirm, pad)))) {
             CloseSearch(" (not in a base)");
             return;
         }
@@ -2379,7 +2494,7 @@ void Tick()
     // itself would only take the field back with that press).
     // (The edge is read every frame: skipped while the dialog reported Enter itself, the key still held next frame
     // counted as a second press, searched again and took the field's keyboard away again.)
-    bool confirmHeld = focused && (KeysHeld(g_keys.confirm, held) || PadHeld(g_keys.confirm, pad));
+    bool confirmHeld = focused && (DialogKeyHeld(g_keys.confirm, own) || PadHeld(g_keys.confirm, pad));
     bool confirmPressed = Edge(4, confirmHeld);
     if (r != 2 && confirmPressed && !Trim(text).empty())
         r = 2;
@@ -2405,17 +2520,17 @@ void Tick()
         return;
     }
     // Exact match: the checkbox after the tips (a click, below), Ctrl+E or Y.
-    bool exactKey = focused && KeysHeld(g_keys.exact, held);
+    bool exactKey = focused && KeysHeld(g_keys.exact, own);
     bool exactPressed = (exactKey && !g_exactKeyDown) || (focused && PadPressed(g_keys.exact, padPressed, pad));
     g_exactKeyDown = exactKey;
     if (exactPressed)
         ToggleExact(exactKey);
     ui::SetDialogCheckbox(g_dialog, true, g_exact, strings::Get(strings::ExactMatch), g_keys.exact);
-    bool next = Edge(0, focused && KeysHeld(g_keys.next, held)) || (focused && PadPressed(g_keys.next, padPressed, pad));
-    bool previous = Edge(5, focused && KeysHeld(g_keys.previous, held)) || (focused && PadPressed(g_keys.previous, padPressed, pad));
+    bool next = Edge(0, focused && KeysHeld(g_keys.next, own)) || (focused && PadPressed(g_keys.next, padPressed, pad));
+    bool previous = Edge(5, focused && KeysHeld(g_keys.previous, own)) || (focused && PadPressed(g_keys.previous, padPressed, pad));
     bool padStep = focused && (PadPressed(g_keys.up, padPressed, pad) || PadPressed(g_keys.down, padPressed, pad));
-    bool up = Edge(1, focused && KeysHeld(g_keys.up, held)) || (focused && PadPressed(g_keys.up, padPressed, pad));
-    bool downKey = Edge(2, focused && KeysHeld(g_keys.down, held)) || (focused && PadPressed(g_keys.down, padPressed, pad));
+    bool up = Edge(1, focused && KeysHeld(g_keys.up, own)) || (focused && PadPressed(g_keys.up, padPressed, pad));
+    bool downKey = Edge(2, focused && KeysHeld(g_keys.down, own)) || (focused && PadPressed(g_keys.down, padPressed, pad));
     ULONGLONG now = GetTickCount64();
     if (next || previous)
         g_tabAt = now;
@@ -2460,8 +2575,8 @@ void Tick()
     // The mouse: the line under it is marked; a click on it finds it. It acts when the button comes back up: acting on the press
     // closed the dialog with the button still held, and the game took the held button for an attack.
     bool wasDown = g_navDown[3];
-    bool click = Edge(3, focused && held(VK_LBUTTON));
-    bool release = wasDown && !g_navDown[3] && !held(VK_LBUTTON);
+    bool click = Edge(3, focused && own(VK_LBUTTON));
+    bool release = wasDown && !g_navDown[3] && !own(VK_LBUTTON);
     float mx, my;
     if (click && ui::CursorInUi(mx, my) && ui::DialogCheckboxAt(g_dialog, mx, my)) {
         ToggleExact(false);
@@ -2836,6 +2951,53 @@ void PlayStateHook(void* self)
     if (!lease) return g_originalPlayState(self);
     PlayStateHookBody(self);
 }
+// The two searches through the game's memory (the recipes once a session, the player's unlocked recipes now and then)
+// a slice a frame, instead of freezing the game when the search opens. With the search open they get more time: the
+// list waits for them. When one finishes, the index is built again with what it found.
+void BackgroundWork()
+{
+    if (g_hotPaused)
+        return;
+    const bool busy = recipes::Loaded() ? knowledge::ScanPending() : g_recipeSeed != nullptr;
+    if (!busy)
+        return;
+    if (!recipes::Loaded() && recipes::LoadFromRegistry(inv::RecipeRegistryResource())) { // the registry turned up meanwhile
+        g_recipeSeed = nullptr;
+        if (g_open && !g_index.skills) {
+            g_index = BuildAny();
+            UpdateSuggestions();
+            ShowMessage();
+        }
+        return;
+    }
+    const bool drawPass = ui::DrawPass();
+    const double budget = g_open ? 2.0 : drawPass ? 1.0 : 0.0; // ms; the UI runs four passes a frame
+    if (budget <= 0)
+        return;
+    bool finished;
+    if (!recipes::Loaded()) {
+        finished = recipes::LoadStep(g_recipeSeed, budget);
+        if (finished && !recipes::Loaded())
+            g_recipeSeed = nullptr; // not there: the next index asks again
+    } else {
+        finished = knowledge::ScanStep(recipes::IsRecipe, budget);
+    }
+    if (!finished || !g_open || g_index.skills)
+        return;
+    g_index = BuildAny();
+    UpdateSuggestions();
+    ShowMessage();
+}
+
+void SafeBackgroundWork()
+{
+    __try {
+        BackgroundWork();
+    } __except (FaultFilter(GetExceptionInformation(), "background")) {
+        g_recipeSeed = nullptr;
+    }
+}
+
 void PlayStateHookBody(void* self)
 {
     // The native dialog participates in UI input routing. Let the game's normal
@@ -2844,6 +3006,8 @@ void PlayStateHookBody(void* self)
     LARGE_INTEGER t0, t1;
     QueryPerformanceCounter(&t0);
     SafeTick();
+    QueryPerformanceCounter(&t1);
+    SafeBackgroundWork();
     QueryPerformanceCounter(&t1);
     InterlockedExchangeAdd64(&g_tickTicks, t1.QuadPart - t0.QuadPart);
     if (g_fpsTest) FpsTestFrame(t1);
@@ -2996,10 +3160,14 @@ using ButtonHintsFn = void (*)(HintSpan* entries, uint16_t align, const float* m
 ButtonHintsFn g_buttonHints = nullptr;
 bool g_drawingOwnBar = false;      // Find's own bar on the Reskill page is drawing
 HintEntryFn g_originalHintEntry = nullptr;
-constexpr size_t kHintEntry = 0x48;
+// The game's hint entry: 0x48 bytes up to the 11-04 build, 0x50 since the 2026-12-01 patch (8 bytes
+// inserted at +0x38; the fields Find writes, +0x1a/+0x1b/+0x20, stayed). Read from the bar's own loop
+// over its entries ("inc rsi; add r14, size; cmp rsi, [r12+8]") in HookHintBar.
+constexpr size_t kMaxHintEntry = 0x80;
+size_t kHintEntry = 0x50;
 constexpr int kMaxHintEntries = 16;
-constexpr size_t kUiBindings = 0x10 + 0xf26c;
-alignas(16) uint8_t g_hintEntries[(kMaxHintEntries + 1) * kHintEntry];
+constexpr size_t kUiBindings = 0x10 + 0xf57c; // 0xf26c before the 2026-12-01 patch
+alignas(16) uint8_t g_hintEntries[(kMaxHintEntries + 1) * kMaxHintEntry];
 uint8_t* g_findTip = nullptr; // Find's entry while the bar draws
 ui::Text g_findTipText{};
 
@@ -3023,7 +3191,7 @@ void HintBarBody(HintSpan* span, void* options)
     // The page draws two bars in one place on alternate frames: its own (Zoom, Close) and one
     // with only Close. Their entries share the bar's widgets, so a tip in only one of them
     // flickers and mixes the other's up: both frames get the page's own bar, with the tip.
-    static uint8_t page[kMaxHintEntries * kHintEntry]; // the page's own bar, as it last drew
+    static uint8_t page[kMaxHintEntries * kMaxHintEntry]; // the page's own bar, as it last drew
     static uint64_t pageCount = 0;
     static ULONGLONG pageAt = 0;
     const ULONGLONG now = GetTickCount64();
@@ -3126,8 +3294,21 @@ uint64_t HintEntryHook(uint8_t* entry, void* params)
 // Redirects the screens' calls of the hint bar and the bar's call of an entry. Optional.
 void HookHintBar()
 {
+    if (const uint8_t* step = FindUnique("48 FF C6 49 83 C6 ?? 49 3B 74 24 08")) {
+        const size_t size = step[6];
+        if (size < 0x40 || size > kMaxHintEntry || size % 8) {
+            Log("hint bar: unexpected entry size 0x%zx - no tip in the bar", size);
+            return;
+        }
+        if (size != kHintEntry)
+            Log("hint bar: entries are 0x%zx bytes in this build", size);
+        kHintEntry = size;
+    } else {
+        Log("hint bar: entry size not found - no tip in the bar");
+        return;
+    }
     uint8_t* bar = FindUnique("48 89 5C 24 20 55 56 57 41 54 41 55 48 8D 6C 24 C9 48 81 EC B0 00 00 00");
-    uint8_t* entry = FindUnique("48 8B C4 55 56 57 41 56 48 8D A8 D8 FD FF FF 48 81 EC 08 03 00 00 F6 41 1A 04");
+    uint8_t* entry = FindFunction("48 81 EC ?? ?? 00 00 F6 41 1A 04");
     uint8_t* calls[128];
     int barCalls = 0, entryCalls = 0;
     if (bar && entry) {
@@ -3150,7 +3331,7 @@ void HookHintBar()
     }
     if (barCalls >= 1)
         g_buttonHints = reinterpret_cast<ButtonHintsFn>(FindUnique(
-            "48 8B C4 48 89 58 10 48 89 70 18 55 57 41 56 48 8D A8 A8 FA FF FF 48 81 EC 40 06 00 00 44 0F 29"));
+            "48 8B C4 48 89 58 10 48 89 70 18 55 57 41 56 48 8D A8 ?? FA FF FF 48 81 EC ?? 06 00 00 44 0F 29"));
     skills::UsePageDrawing(barCalls >= 1);
     if (barCalls >= 1 && entryCalls == 1)
         Log("hint bar: Find's tip on the Skills page (%d screen calls)", barCalls);
@@ -3303,12 +3484,14 @@ bool Init(const Config& config)
             playState = after - 18;
     }
     uint8_t* spatial = FindUnique("48 89 54 24 10 55 57 41 56 48 8D AC 24 00 FE FF FF");
-    uint8_t* loop = FindUnique("48 81 EC 98 00 00 00 48 8D 81 78 4F 03 00");
+    // UiCommandLoop by the code after its prologue (sub rsp; lea rax,[rcx+ui]; mov rdi,rcx; mov rcx,rax):
+    // the 2026-12-01 patch reordered its pushes and added a frame pointer, so its start comes from the
+    // exe's function table. Its first 13 bytes are still 8 whole pushes, so the hook length holds.
+    uint8_t* loop = FindFunction("48 81 EC ?? ?? 00 00 48 8D 81 ?? ?? 03 00 48 8B F9 48 8B C8");
     if (!playState || !spatial || !loop) {
         Log("signatures: play state %p, markers %p, command loop %p", playState, spatial, loop);
         return false;
     }
-    loop -= 13; // push rbx/rbp/rsi/rdi/r12/r13/r14/r15
     // UiCommandLoop: Quick Deposit's 12-byte jump + nop may be there already.
     g_originalLoop = reinterpret_cast<CommandLoopFn>(InstallHookChained(loop, reinterpret_cast<void*>(&CommandLoopHook), 13));
     // doPlayStateUi: mov r11, rsp; push rbp; lea rbp, [r11-218h]; sub rsp, 310h (18 bytes).
@@ -3323,16 +3506,16 @@ bool Init(const Config& config)
     }
     HookHintBar();
     // UiDispatch, called as it is (Quick Deposit may have hooked it; its jump leads on).
-    g_dispatch = reinterpret_cast<UiDispatchFn>(FindUnique("4C 8B DC 55 56 57 49 8D AB 18 FF FF FF 48 81 EC D0 01 00 00"));
+    g_dispatch = reinterpret_cast<UiDispatchFn>(FindUnique("4C 8B DC 55 56 57 49 8D AB ?? ?? FF FF 48 81 EC ?? ?? 00 00 0F B6 02 48 8B F2 FF"));
     if (!g_dispatch) {
-        uint8_t* after = FindUnique("48 81 EC D0 01 00 00 0F B6 02 48 8B F2 FF C8 48 8B F9");
+        uint8_t* after = FindUnique("48 81 EC ?? ?? 00 00 0F B6 02 48 8B F2 FF C8 48 8B F9");
         if (after && IsHookPatch(after - 13))
             g_dispatch = reinterpret_cast<UiDispatchFn>(after - 13);
     }
     if (!g_dispatch)
         Log("signature not found: UiDispatch - the search cannot give back the keyboard; avoid Enter/Escape issues by clicking Cancel");
-    // The chest window: mov [rsp+8], cl; push rbp/rbx/rsi/rdi/r12/r13/r15 (14 bytes).
-    if (uint8_t* dual = FindUnique("88 4C 24 08 55 53 56 57 41 54 41 55 41 57"))
+    // The chest window: mov [rsp+8], cl; push rbp/rbx/rsi/rdi/r12/r13 and r15 (r14 since the 2026-12-01 patch): 14 bytes.
+    if (uint8_t* dual = FindUnique("88 4C 24 08 55 53 56 57 41 54 41 55 41 ?? 48"))
         g_originalDual = reinterpret_cast<DualInventoryFn>(InstallHookChained(dual, reinterpret_cast<void*>(&DualInventoryHook), 14));
     if (!g_originalDual)
         Log("signature not found: chest window - found items do not light up, opening a chest does not end its glow");

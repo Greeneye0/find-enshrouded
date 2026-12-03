@@ -26,7 +26,9 @@ constexpr unsigned kMax = 256;
 // render instances, with this frame's camera (the client's view): placed when the model systems run, they trailed a
 // turning camera by a frame (Find's first try, given up in 2026-10; the map mod's G G found the staging call, 2026-11-11).
 constexpr double kCopyNear = 1.5;   // metres from the eye at the least...
-constexpr double kCopyBeforePlayer = 1.0; // ...and this far on the eye's side of the player
+// ...and this far past the player, seen from the eye: the character stays drawn over the copy (2026-12-02, the user:
+// the glow was drawn on top of the character when it was 1 m on the eye's side), walls between it and the target don't.
+constexpr double kCopyPastPlayer = 0.6;
 constexpr uint8_t kGroup = 7; // Group4; keep interaction/validity colors separate.
 struct Span { const void* data; uint64_t count; };
 struct Field { const char* text; uint64_t length; };
@@ -256,7 +258,22 @@ bool Eye(void* renderer, double eye[3], double forward[3]) {
     float view[16];
     if (client) {
         memcpy(view, client + ui::ClientViewOffset(), sizeof(view));
-        if (detail::EyeFromView(view, eye, forward)) { InterlockedIncrement(&g_viewEyes); return true; }
+        if (detail::EyeFromView(view, eye, forward)) {
+            InterlockedIncrement(&g_viewEyes);
+#ifdef FIND_DEV
+            static ULONGLONG at = 0; // dev: the view's eye against the renderer camera's and the player
+            if (GetTickCount64() - at > 3000) {
+                at = GetTickCount64();
+                double ce[3]{}, cf[3]{};
+                auto camera = Read<uint8_t*>(renderer, 0x40);
+                bool cam = camera && detail::EyeFromCamera(Read<Spatial>(camera, 0x8d0), ce, cf);
+                DevLog("eyes: view %.2f %.2f %.2f fwd %.2f %.2f %.2f | camera %d %.2f %.2f %.2f fwd %.2f %.2f %.2f | player %.2f %.2f %.2f",
+                    eye[0], eye[1], eye[2], forward[0], forward[1], forward[2], cam, ce[0], ce[1], ce[2], cf[0], cf[1], cf[2],
+                    g_player[0], g_player[1], g_player[2]);
+            }
+#endif
+            return true;
+        }
     }
     auto camera = Read<uint8_t*>(renderer, 0x40);
     return camera && detail::EyeFromCamera(Read<Spatial>(camera, 0x8d0), eye, forward);
@@ -270,7 +287,7 @@ double Nearest(const double eye[3]) {
             double d = g_player[j] + (j == 1 ? 1.0 : 0.0) - eye[j];
             d2 += d * d;
         }
-        nearest = (std::max)(nearest, (std::min)(std::sqrt(d2) - kCopyBeforePlayer, 12.0));
+        nearest = (std::max)(nearest, (std::min)(std::sqrt(d2) + kCopyPastPlayer, 12.0));
     }
     return nearest;
 }
@@ -328,6 +345,33 @@ int UpdateProxy(Applied& a, uint8_t* source) {
 }
 
 // Called only at the END of the native model system's iteration, on its own thread.
+// The renderer's place in a scene: the game's scene wrappers are one instruction and a jump, "mov rcx, [rcx + x];
+// jmp" (Scene_CreateLight, Scene_DeleteLights and dozens more), so x is whatever most of them use. 0x98 up to the 11-04
+// build, 0xa0 since the 2026-12-01 patch (57 wrappers at 0x98 then, 67 at 0xa0 now). 0 = not found: the glow stays off.
+size_t g_sceneRenderer = 0;
+size_t FindSceneRenderer() {
+    auto base = reinterpret_cast<uint8_t*>(GetModuleHandleW(nullptr));
+    auto nt = reinterpret_cast<IMAGE_NT_HEADERS*>(base + reinterpret_cast<IMAGE_DOS_HEADER*>(base)->e_lfanew);
+    auto sec = IMAGE_FIRST_SECTION(nt);
+    unsigned counts[0x20]{}; // displacements 0x80..0xfc in steps of 8
+    for (unsigned i = 0; i < nt->FileHeader.NumberOfSections; ++i, ++sec) {
+        if (memcmp(sec->Name, ".text", 5) != 0) continue;
+        const uint8_t* p = base + sec->VirtualAddress;
+        const size_t n = sec->Misc.VirtualSize;
+        for (size_t k = 1; k + 8 <= n; ++k) {
+            // CC | 48 8B 89 disp32 | E9: a padded function that is only "mov rcx, [rcx + disp]; jmp"
+            if (p[k] != 0x48 || p[k + 1] != 0x8B || p[k + 2] != 0x89 || p[k - 1] != 0xCC || p[k + 7] != 0xE9) continue;
+            uint32_t disp;
+            memcpy(&disp, p + k + 3, 4);
+            if (disp >= 0x80 && disp < 0x100 && !(disp & 7)) ++counts[(disp - 0x80) / 8];
+        }
+    }
+    unsigned best = 0;
+    for (unsigned i = 1; i < 0x10; ++i)
+        if (counts[i] > counts[best]) best = i;
+    return counts[best] >= 20 ? 0x80 + best * 8 : 0;
+}
+
 void Apply(void* iter, void* view, const System& system) {
     auto state = Read<uint8_t*>(iter);
     static volatile LONG observed[2]{};
@@ -352,7 +396,8 @@ void Apply(void* iter, void* view, const System& system) {
     if (!viewSize) return;
     auto scene = Read<void*>(view, viewSize - 8);
     if (!scene) return;
-    auto renderer = Read<void*>(scene, 0x98);
+    if (!g_sceneRenderer) return;
+    auto renderer = Read<void*>(scene, g_sceneRenderer);
     if (!renderer) return;
     {
         // Once per frame for this system and renderer (without the staging hook: once per 8 ms).
@@ -387,7 +432,7 @@ void Apply(void* iter, void* view, const System& system) {
             for (int r = 0; r < registryCount && !registry; ++r) {
                 for (unsigned i = 0; i < g_count; ++i) {
                     auto model = static_cast<const uint32_t*>(inv::Data(registries[r], type, g_targets[i].entity));
-                    auto pos = static_cast<const int64_t*>(inv::Data(registries[r], 133, g_targets[i].entity));
+                    auto pos = static_cast<const int64_t*>(inv::Data(registries[r], inv::TypePosition(), g_targets[i].entity));
                     if (!model || !pos || !*model || !g_instance(renderer, *model, true)) continue;
                     bool same = true;
                     for (int j = 0; j < 3; ++j)
@@ -400,7 +445,7 @@ void Apply(void* iter, void* view, const System& system) {
             const Target& t = g_targets[i];
             if (t.alpha <= 0.01f) continue;
             auto model = static_cast<const uint32_t*>(inv::Data(registry, type, t.entity));
-            auto pos = static_cast<const int64_t*>(inv::Data(registry, 133, t.entity));
+            auto pos = static_cast<const int64_t*>(inv::Data(registry, inv::TypePosition(), t.entity));
             if (!model || !pos) continue;
             bool same = true;
             for (int j = 0; j < 3; ++j)
@@ -726,6 +771,8 @@ bool HookNext(uint8_t* next)
 }
 
 bool Init() {
+    g_sceneRenderer = FindSceneRenderer();
+    Log("native: the renderer is at scene +0x%zx (from the game's scene wrappers)", g_sceneRenderer);
     auto next = FindUnique("40 57 48 83 EC 20 4C 8B 01 48 8B FA 8B 41 08 4C 8B C9 49 3B 80 ?? 08 00 00");
     auto setter = FindUnique("48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 18 41 56 48 83 EC 20 33 DB 4D 8B F0 48 8B FA 48 8B F1 48 39 5A 08 76 46 66 66 0F 1F 84 00 00 00 00 00 48 8B 07 41 B0 01 48 8B CE 8B 14 98 E8 ?? ?? ?? ?? 48 85 C0 74 1D 49 8B 0E 0F B6 14 0B 38 50 78");
     auto instance = FindUnique("85 D2 74 29 48 8B 81 C8 01 00 00 44 8B C2 41 81 E0 FF FF FF 00 C1 EA 18");

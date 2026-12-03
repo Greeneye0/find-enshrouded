@@ -1,4 +1,4 @@
-FIND - BASE STORAGE SEARCH  -  Enshrouded mod, version 1.2.21
+FIND - BASE STORAGE SEARCH  -  Enshrouded mod, version 1.2.22
 =============================================================
 
 Press Shift+F in your base, type what you are looking for, and the chests that hold it
@@ -20,14 +20,15 @@ INSTALL
 Updating from Find 1.0.x: delete wsock32.dll from the game folder. Your find.ini moves to
 greeneye\find\ by itself on the first start.
 
-Install it by hand: Vortex does not know the Greeneye Loader yet.
+Vortex: "Mod Manager Download" works with Vortex's Enshrouded extension 0.4.1 or newer, which
+puts the Greeneye Loader in place for you.
 
 Linux (Steam Deck, Proton, Wine): after copying the files,
 1. rename dbgcore.dll to dinput8.dll (Wine never loads the name dbgcore.dll), and
 2. in Steam, right-click Enshrouded > Properties > Launch Options and enter
        WINEDLLOVERRIDES="dinput8=n,b" %command%
 greeneye\linux\LINUX.txt has the full guide: Lutris, plain Wine, dedicated servers, and what
-to do when another mod already uses dinput8.dll. This needs the Greeneye Loader 1.2.4 that
+to do when another mod already uses dinput8.dll. This needs the Greeneye Loader 1.2.5 that
 comes in this zip.
 
 
@@ -136,6 +137,24 @@ GOOD TO KNOW
 
 CHANGES
 -------
+1.2.22
+- Works with the Enshrouded update of December 1, 2026: the glow stayed off, the skill
+  search on the Skills pages found nothing, and the search box could keep the game's keys
+  after it closed.
+- Find now reads what you've unlocked and every recipe straight from the game's own tables,
+  so the first search after joining a world is ready sooner and no longer searches the
+  game's memory.
+- The glow no longer draws over your character when you stand between the camera and the
+  thing that glows.
+- Shift+F no longer opens Find while you type in the chat or in another mod's text box.
+- When Shift+F opens Find, the F no longer reaches the game as well.
+- The mouse wheel scrolls Find's list instead of switching your hotbar slot behind it.
+- A search opened in the inventory closes when the inventory closes.
+- Shift+Esc closes the search, as Esc does.
+- Comes with Greeneye Loader 1.2.5: installs with Vortex (Enshrouded extension 0.4.1 or
+  newer) and runs on Linux (Steam Deck, Proton) as dinput8.dll: see
+  greeneye\linux\LINUX.txt. Nothing changes on Windows.
+
 1.2.21
 Reported bug fixed:
 - The frame rate dropped while anything glowed (59 to about 25 fps on HadToRegister's PC):

@@ -265,6 +265,57 @@ uint8_t* SystemFunction(const char* name)
     return found;
 }
 
+bool SystemResourceIndex(const char* system, const char* resource, int& index, int& count)
+{
+    auto base = reinterpret_cast<uint8_t*>(GetModuleHandleW(nullptr));
+    auto nt = reinterpret_cast<IMAGE_NT_HEADERS*>(base + reinterpret_cast<IMAGE_DOS_HEADER*>(base)->e_lfanew);
+    uint8_t* text;
+    size_t textSize;
+    if (!TextSection(nullptr, text, textSize))
+        return false;
+    const size_t image = nt->OptionalHeader.SizeOfImage;
+    auto inImage = [&](const void* p, size_t n) {
+        auto at = reinterpret_cast<uintptr_t>(p), from = reinterpret_cast<uintptr_t>(base);
+        return at >= from && n <= image && at - from <= image - n;
+    };
+    struct Field { const char* text; uint64_t length; };
+    auto named = [&](const Field& f, const char* want) {
+        const size_t n = strlen(want);
+        return f.length == n && inImage(f.text, n) && memcmp(f.text, want, n) == 0;
+    };
+    int hits = 0;
+    auto sec = IMAGE_FIRST_SECTION(nt);
+    for (unsigned s = 0; s < nt->FileHeader.NumberOfSections; ++s, ++sec) {
+        if (memcmp(sec->Name, ".rdata", 6) != 0)
+            continue;
+        for (size_t off = 0; off + 0xa8 <= sec->Misc.VirtualSize; off += 8) {
+            uint8_t* p = base + sec->VirtualAddress + off;
+            Field name;
+            memcpy(&name, p, sizeof(name));
+            if (!named(name, system))
+                continue;
+            uint8_t* fn;
+            memcpy(&fn, p + 0x10, 8);
+            if (fn < text || fn >= text + textSize)
+                continue;
+            const Field* list;
+            uint64_t n;
+            memcpy(&list, p + 0x98, 8);
+            memcpy(&n, p + 0xa0, 8);
+            if (n == 0 || n > 64 || !inImage(list, n * sizeof(Field)))
+                continue;
+            for (uint64_t i = 0; i < n; ++i)
+                if (named(list[i], resource)) {
+                    index = static_cast<int>(i);
+                    count = static_cast<int>(n);
+                    ++hits;
+                    break;
+                }
+        }
+    }
+    return hits == 1;
+}
+
 void* RedirectSystemCalls(const uint8_t* target, const char* const* names, int count, void* detour,
                           int& calls, int& systems)
 {

@@ -133,11 +133,27 @@ int TakeRegistry(const Span& s, const uint8_t* header)
     return taken;
 }
 
-int ScanRegion(const Span& s)
+double NowMs()
+{
+    static LARGE_INTEGER f;
+    if (!f.QuadPart)
+        QueryPerformanceFrequency(&f);
+    LARGE_INTEGER t;
+    QueryPerformanceCounter(&t);
+    return 1000.0 * static_cast<double>(t.QuadPart) / static_cast<double>(f.QuadPart);
+}
+
+// The region from `from` on, until the time is up: `from` becomes where it stopped (s.hi: the region is done).
+int ScanRegion(const Span& s, const uint8_t*& from, double deadline)
 {
     int found = 0;
     __try {
-        for (const uint8_t* p = s.lo; p + 8 <= s.hi; p += 4) {
+        unsigned n = 0;
+        for (const uint8_t* p = from; p + 8 <= s.hi; p += 4) {
+            if ((++n & 0x3ffff) == 0 && NowMs() >= deadline) { // every MB
+                from = p;
+                return found;
+            }
             // header: positive offset to an 8-aligned array of at least 64 records
             int32_t rel = *reinterpret_cast<const int32_t*>(p);
             if (rel <= 0 || (rel & 7) || (reinterpret_cast<uintptr_t>(p + rel) & 7))
@@ -154,39 +170,126 @@ int ScanRegion(const Span& s)
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         Log("recipes: scan stopped by an unreadable page");
     }
+    from = s.hi;
     return found;
 }
+
+struct Loading {
+    bool active = false;
+    const uint8_t* base = nullptr;
+    const uint8_t* at = nullptr;
+    // The region `at` is in, asked for once (VirtualQuery takes about 2 ms to size a region of some hundred MB).
+    const uint8_t* regionLo = nullptr;
+    const uint8_t* regionEnd = nullptr;
+    bool regionReadable = false;
+    size_t total = 0;
+    int found = 0, steps = 0;
+    double workMs = 0;
+    ULONGLONG started = 0;
+};
+Loading g_loading;
 
 } // namespace
 
 void ReadLayout() { ReadLayoutInner(); }
 
-bool Load(const void* anyGameData)
+bool LoadStep(const void* anyGameData, double budgetMs)
 {
     if (g_loaded)
         return true;
+    Loading& l = g_loading;
     MEMORY_BASIC_INFORMATION mbi{};
-    if (!anyGameData || !VirtualQuery(anyGameData, &mbi, sizeof(mbi)) || !mbi.AllocationBase)
+    if (!l.active) {
+        if (!anyGameData || !VirtualQuery(anyGameData, &mbi, sizeof(mbi)) || !mbi.AllocationBase)
+            return true; // nothing to search: done, not loaded
+        l = Loading{};
+        l.active = true;
+        l.base = l.at = static_cast<const uint8_t*>(mbi.AllocationBase);
+        l.started = GetTickCount64();
+        // a search given up half way (the game data went away) may have left some
+        g_madeBy.clear(); g_makes.clear(); g_recipeIds.clear(); g_allOutputs.clear(); g_byOutput.clear(); g_allRecipeIds.clear();
+    }
+    const double begin = NowMs(), deadline = begin + budgetMs;
+    bool done = false;
+    // Each committed, readable region of the allocation (the game data is one allocation).
+    for (;;) {
+        if (l.at >= l.regionEnd) { // a new region
+            if (!VirtualQuery(l.at, &mbi, sizeof(mbi)) || mbi.AllocationBase != l.base) {
+                done = true;
+                break;
+            }
+            l.regionLo = static_cast<const uint8_t*>(mbi.BaseAddress);
+            l.regionEnd = l.regionLo + mbi.RegionSize;
+            l.regionReadable = mbi.State == MEM_COMMIT && !(mbi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) &&
+                               (mbi.Protect & (PAGE_READONLY | PAGE_READWRITE | PAGE_WRITECOPY | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE));
+            if (l.at < l.regionLo)
+                l.at = l.regionLo;
+            if (l.regionReadable)
+                l.total += mbi.RegionSize;
+        }
+        if (l.regionReadable) { // (freed since it was asked: the read faults and the rest of the region is skipped)
+            Span s{l.regionLo, l.regionEnd};
+            const uint8_t* from = l.at;
+            l.found += ScanRegion(s, from, deadline);
+            if (from < l.regionEnd) { // the time is up
+                l.at = from;
+                break;
+            }
+        }
+        l.at = l.regionEnd;
+        if (NowMs() >= deadline)
+            break;
+    }
+    l.workMs += NowMs() - begin;
+    ++l.steps;
+    if (!done)
+        return false;
+    Log("recipes: %d recipes for %zu items at %zu workshops (%zu MB of game data, %.0f ms of work in %d slices over %llu ms)", l.found,
+        g_madeBy.size(), g_makes.size(), l.total >> 20, l.workMs, l.steps, GetTickCount64() - l.started);
+    g_loaded = l.found > 0;
+    l = Loading{};
+    return true;
+}
+
+bool Load(const void* anyGameData)
+{
+    while (!LoadStep(anyGameData, 1e9)) {}
+    return g_loaded;
+}
+
+int TakeFromRegistry(const uint8_t* registry)
+{
+    __try {
+        auto* resource = *reinterpret_cast<const uint8_t* const*>(registry + 0x20);
+        if (!resource)
+            return 0;
+        MEMORY_BASIC_INFORMATION mbi{};
+        if (!VirtualQuery(resource, &mbi, sizeof(mbi)) || mbi.State != MEM_COMMIT || (mbi.Protect & (PAGE_GUARD | PAGE_NOACCESS)))
+            return 0;
+        Span s{static_cast<const uint8_t*>(mbi.BaseAddress), static_cast<const uint8_t*>(mbi.BaseAddress) + mbi.RegionSize};
+        if (!s.Has(resource, 16))
+            return 0;
+        return TakeRegistry(s, resource + 8); // RecipeRegistryResource: inputCategories, then the recipes array
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 0;
+    }
+}
+
+bool LoadFromRegistry(const void* recipeRegistry)
+{
+    if (g_loaded)
+        return true;
+    if (!recipeRegistry || g_loading.active)
         return false;
     ULONGLONG start = GetTickCount64();
-    auto* base = static_cast<const uint8_t*>(mbi.AllocationBase);
-    size_t total = 0;
-    int found = 0;
-    // Each committed, readable region of the allocation (the game data is one allocation).
-    for (const uint8_t* at = base; VirtualQuery(at, &mbi, sizeof(mbi)) && mbi.AllocationBase == base;
-         at = static_cast<const uint8_t*>(mbi.BaseAddress) + mbi.RegionSize) {
-        bool readable = mbi.State == MEM_COMMIT && !(mbi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) &&
-                        (mbi.Protect & (PAGE_READONLY | PAGE_READWRITE | PAGE_WRITECOPY | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE));
-        if (!readable)
-            continue;
-        Span s{static_cast<const uint8_t*>(mbi.BaseAddress), static_cast<const uint8_t*>(mbi.BaseAddress) + mbi.RegionSize};
-        total += mbi.RegionSize;
-        found += ScanRegion(s);
-    }
-    Log("recipes: %d recipes for %zu items at %zu workshops (%zu MB of game data, %llu ms)", found, g_madeBy.size(),
-        g_makes.size(), total >> 20, GetTickCount64() - start);
-    g_loaded = found > 0;
-    return g_loaded;
+    g_madeBy.clear(); g_makes.clear(); g_recipeIds.clear(); g_allOutputs.clear(); g_byOutput.clear(); g_allRecipeIds.clear();
+    int found = TakeFromRegistry(static_cast<const uint8_t*>(recipeRegistry));
+    if (found <= 0)
+        return false;
+    Log("recipes: %d recipes for %zu items at %zu workshops (from the game's own recipe registry, %llu ms, no memory search)", found,
+        g_madeBy.size(), g_makes.size(), GetTickCount64() - start);
+    g_loaded = true;
+    return true;
 }
 
 bool Loaded() { return g_loaded; }
