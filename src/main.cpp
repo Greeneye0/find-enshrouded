@@ -11,6 +11,7 @@
 bool LoadProxyTargets();
 
 namespace find {
+void ResolveLayout();
 bool HotPrepare();
 bool HotReady();
 void HotResume();
@@ -27,6 +28,7 @@ static bool StartFind(const char* how, const GreeneyeHost* host)
     Log("Find " FIND_VERSION " loaded (%s%s, thread %lu, %s)", how, reload ? ", reloaded" : "", GetCurrentThreadId(),
         reload ? "while the game runs" : ui::Client() ? "in a world already" : "before the game starts");
     Config config = LoadConfig();
+    find::ResolveLayout();
     if (!ui::Init() || !inv::Init() || !find::Init(config)) {
         Log("inactive: this game version is not supported");
         return false;

@@ -45,7 +45,7 @@
 #include "find.h"
 #include "inventory.h"
 #include "log.h"
-#include "reflect.h"
+#include "layout_table.h"
 #include "match.h"
 #include "nativehighlight.h"
 #include "scan.h"
@@ -124,27 +124,27 @@ size_t kUiValueSize = 0x28, kUiValueLoca = 0, kUiValueValue = 8; // ImpactUiValu
 
 void ReadItemLayout()
 {
-    kClientWorld = reflect::FromCode("ClientWorld", "8B 8F ?? ?? ?? ?? 33 DB 0F 10 72 04", 2, "83 B9 ?? ?? ?? ?? 00 8B FA 48 8B D9", 2, 0x480af0);
-    kClientPlayer = reflect::FromCode("ClientPlayer", "39 BF ?? ?? ?? ?? 75 ?? 4C 39 7C 24 58", 2, "8D 8F ?? ?? ?? ?? E8 ?? ?? ?? ?? 89 43 10", 2, 0x46a154);
-    kUiClientPerks = reflect::FromCode("UiClientPerks", "8B 92 ?? ?? ?? ?? 41 8B 4D 00 E8 ?? ?? ?? ??", 2, "8B 92 ?? ?? ?? ?? 41 8B 0F E8 ?? ?? ?? ?? 48 85 C0", 2, 0x469e10);
-    kUiScreen = reflect::FromCode("UiScreen", "80 BB ?? ?? ?? ?? 30 74 ?? 45 32 F6", 2, "80 BF ?? ?? ?? ?? 01 75 ?? 4D 85 C0", 2, 0x1cd8);
-    kWorldPlayerPos = reflect::FromCode("WorldPlayerPos", "11 8F ?? ?? ?? ?? 4D 89 AF ?? ?? ?? ??", 2, "89 BB ?? ?? ?? ?? 48 89 BB ?? ?? ?? ?? 48 89 BB ?? ?? ?? ?? C7 83 ?? ?? ?? ?? 00 00 80 3F", 2, 0x2c68);
-    kWorldPermissions = reflect::FromCode("WorldPermissions", "89 84 2B ?? ?? ?? ?? 49 8B 87 ?? ?? ?? ??", 3, "8D 97 ?? ?? ?? ?? 49 8B 0C 24 E8 ?? ?? ?? ??", 2, 0x2cb8);
-    kWorldBases = reflect::FromCode("WorldBases", "89 87 ?? ?? ?? ?? 49 8B 04 24 48 89 44 24 60", 2, "48 8B ?? ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8B ?? 08 E8 ?? ?? ?? ?? 48 8B ?? ?? 3E 00 00", 3, 0x3f18);
-    ui::ClientViewOffset(); // resolved here, not on first use in a render job
-    kUiValueSize = reflect::Size("keen::ImpactUiValue", 0x28);
-    kUiValueLoca = reflect::Offset("keen::ImpactUiValue", "locaId", 0);
-    kUiValueValue = reflect::Offset("keen::ImpactUiValue", "value", 8);
-    kItemName = reflect::Offset("keen::ItemInfo", "name", 0x48);
-    kItemRarity = reflect::Offset("keen::ItemInfo", "rarity", 0x17);
-    kItemCaption = reflect::Offset("keen::ItemInfo", "caption", 0x58);
-    kItemCategory = reflect::Offset("keen::ItemInfo", "category", 0xcc);
-    kItemPerkIds = reflect::Offset("keen::ItemInfo", "perkIds", 0x658);
-    kItemUiValues = reflect::Offset("keen::ItemInfo", "uiValues", 0x5e8);
-    kItemUiBuffValues = reflect::Offset("keen::ItemInfo", "uiBuffValues", 0x5f0);
-    kItemLevelRange = reflect::Offset("keen::ItemInfo", "itemLevelRange", 0x674);
-    kItemPlacedEntity = reflect::Offset("keen::ItemInfo", "equipment.placedEntity", 0x104 + 0x2bc);
-    kItemIcon = reflect::Offset("keen::ItemInfo", "iconImage", 0x56c);
+    using find_layout::F; // every value from the layout table (layout_table.cpp); the search is off when one is missing
+    kClientWorld = F.clientWorld;
+    kClientPlayer = F.clientPlayer;
+    kUiClientPerks = F.uiClientPerks;
+    kUiScreen = F.uiScreen;
+    kWorldPlayerPos = F.worldPlayerPos;
+    kWorldPermissions = F.worldPermissions;
+    kWorldBases = F.worldBases;
+    kUiValueSize = F.uiValueSize;
+    kUiValueLoca = F.uiValueLoca;
+    kUiValueValue = F.uiValueValue;
+    kItemName = F.itemName;
+    kItemRarity = F.itemRarity;
+    kItemCaption = F.itemCaption;
+    kItemCategory = F.itemCategory;
+    kItemPerkIds = F.itemPerkIds;
+    kItemUiValues = F.itemUiValues;
+    kItemUiBuffValues = F.itemUiBuffValues;
+    kItemLevelRange = F.itemLevelRange;
+    kItemPlacedEntity = F.itemPlacedEntity;
+    kItemIcon = F.itemIcon;
 }
 
 constexpr float kOpenedChestMeters = 5.0f;   // an opened chest window belongs to the nearest glow this close
@@ -572,13 +572,27 @@ enum Group : uint8_t { GroupNone, GroupCategory, GroupRarity, GroupPerk, GroupIt
 // buildTools + 0x50, consumables + 0xa0, ammunition + 0xb0, materials + 0xd0, blueprints + 0xe0,
 // currency + 0x110, collectible + 0x120, petFood + 0x130); its RPG terms (+ 0x40) hold the
 // rarities at + 0x1d90 (common, uncommon, rare, epic, legendary; 0x10 apart).
-constexpr size_t kLocaCategories = 0x10 + 0xb1b0 + 0xe0;
-constexpr size_t kLocaRarities = 0x10 + 0x40 + 0x1d90;
+// Read by name from the game's types (the crafting block moved 0xb1b0 -> 0xb610 in the 2026-12-01 patch).
+// A name the game no longer has gives kNoLoca: that label then uses Find's own text, never another text.
+constexpr size_t kNoLoca = SIZE_MAX;
+// (the layout table reads them by name: 0 when missing)
+size_t CategoryLoca(size_t category)
+{
+    const size_t at = category < std::size(find_layout::F.locaCategory) ? find_layout::F.locaCategory[category] : 0;
+    return at ? at : kNoLoca;
+}
+size_t RarityLoca(size_t rarity)
+{
+    const size_t at = rarity < std::size(find_layout::F.locaRarity) ? find_layout::F.locaRarity[rarity] : 0;
+    return at ? at : kNoLoca;
+}
 
 std::string CategoryLabel(uint8_t category)
 {
     // keen::ItemCategory -> offset in FbUiLocaCraftingCategories (0: Find's own text)
-    static const uint16_t offsets[] = {0, 0x20, 0x30, 0x40, 0, 0, 0x50, 0xa0, 0xb0, 0xd0, 0xe0, 0x110, 0x120, 0, 0x130, 0, 0};
+    static const char* const fields[] = {nullptr, "equipment", "weapons", "tools", nullptr, nullptr, "buildTools",
+                                         "consumables", "ammunition", "materials", "blueprints", "currency",
+                                         "collectible", nullptr, "petFood", nullptr, nullptr};
     static const strings::Id own[] = {strings::Count, strings::Count, strings::Count, strings::Count, strings::Instruments,
                                       strings::FishingRods, strings::Count, strings::Count, strings::Count, strings::Count,
                                       strings::Count, strings::Count, strings::Count, strings::AnimalFood, strings::Count,
@@ -586,10 +600,17 @@ std::string CategoryLabel(uint8_t category)
     static const char* const english[] = {"", "Equipment", "Weapons", "Tools", "Instruments", "Fishing Rods",
                                           "Building Tools", "Consumables", "Ammunition", "Materials", "Blueprints",
                                           "Currency", "Collectibles", "Animal Food", "Pet Food", "Weapon Gems", ""};
-    if (category >= sizeof(offsets) / sizeof(offsets[0]) || !*english[category])
+    if (category >= sizeof(fields) / sizeof(fields[0]) || !*english[category])
         return std::string();
-    if (offsets[category]) {
-        ui::Text t = ui::Loca(kLocaCategories + offsets[category]);
+    static size_t loca[sizeof(fields) / sizeof(fields[0])];
+    static bool read = false;
+    if (!read) {
+        for (size_t i = 0; i < sizeof(fields) / sizeof(fields[0]); ++i)
+            loca[i] = fields[i] ? CategoryLoca(i) : kNoLoca;
+        read = true;
+    }
+    if (loca[category] != kNoLoca) {
+        ui::Text t = ui::Loca(loca[category]);
         if (t.utf8 && t.len)
             return Trim(std::string(t.utf8, t.len));
     }
@@ -603,7 +624,14 @@ std::string RarityLabel(uint8_t rarity)
     static const char* const english[] = {"", "Uncommon", "Rare", "Epic", "Legendary"};
     if (rarity == 0 || rarity >= sizeof(english) / sizeof(english[0]))
         return std::string();
-    ui::Text t = ui::Loca(kLocaRarities + 0x10 * rarity);
+    static size_t loca[5] = {kNoLoca, kNoLoca, kNoLoca, kNoLoca, kNoLoca};
+    static bool read = false;
+    if (!read) {
+        for (int i = 1; i < 5; ++i) loca[i] = RarityLoca(i);
+        read = true;
+    }
+    if (loca[rarity] == kNoLoca) return english[rarity];
+    ui::Text t = ui::Loca(loca[rarity]);
     if (t.utf8 && t.len)
         return Trim(std::string(t.utf8, t.len));
     return english[rarity];
@@ -1723,8 +1751,8 @@ bool Search(const std::string& text, bool picked = false)
         float yaw = 0, px = 0, pz = 0;
         if (client) {
             hot::Read(client + 0x1da0, &yaw, sizeof(yaw));
-            hot::Read(client + 0x38, &px, sizeof(px));
-            hot::Read(client + 0x40, &pz, sizeof(pz));
+            float pos[3]{};
+            if (PlayerPosition(pos)) { px = pos[0]; pz = pos[2]; }
         }
         Log("dev compass: sign %d, yaw %.3f, player %.1f %.1f", g_compassSign, yaw, px, pz);
         return false;
@@ -2747,7 +2775,7 @@ void SafeTick()
 
 // The game's compass (be34c0 Hud_CompassMarkers) shows only the waypoint, pings, players and your corpse, so the chests
 // the search lights get markers of Find's own on its strip. World x is east and z north (the map mod's convention); a
-// chest's bearing is atan2(dx, dz) from the player (UI client + 0x38 x, + 0x40 z), and the strip's centre is the bearing
+// chest's bearing is atan2(dx, dz) from the player (client world position, read from code), and the strip's centre is the bearing
 // -yaw (UI client + 0x1da0), bearings growing to the right (W left of N). Measured 2026-11-17: yaw 1.071 with the strip
 // centred at 298.4 degrees, and two chests at bearing 298.6 straight ahead. 90 degrees are 314 UI units of the strip
 // (W to N at 2560 x 1600); its ends are about 78 degrees out.
@@ -2768,10 +2796,13 @@ void DrawCompass()
     RECT r{};
     if (!client || !window || !GetClientRect(window, &r) || r.right <= 0 || r.bottom <= 0)
         return;
-    float yaw = 0, px = 0, pz = 0;
+    // The player's place comes from the client world (offsets read from the game's code), not the UI client's
+    // float copy, which moved +8 in the 2026-12-01 patch. No position = no compass, never a wrong bearing.
+    float yaw = 0, pos[3]{};
+    if (!PlayerPosition(pos))
+        return;
+    const float px = pos[0], pz = pos[2];
     hot::Read(client + 0x1da0, &yaw, sizeof(yaw));
-    hot::Read(client + 0x38, &px, sizeof(px));
-    hot::Read(client + 0x40, &pz, sizeof(pz));
     float scale = (std::max)(1920.0f / static_cast<float>(r.right), 1080.0f / static_cast<float>(r.bottom));
     float centre = static_cast<float>(r.right) * scale / 2;
     std::vector<std::pair<float, size_t>> nearest;
@@ -3166,7 +3197,6 @@ HintEntryFn g_originalHintEntry = nullptr;
 constexpr size_t kMaxHintEntry = 0x80;
 size_t kHintEntry = 0x50;
 constexpr int kMaxHintEntries = 16;
-constexpr size_t kUiBindings = 0x10 + 0xf57c; // 0xf26c before the 2026-12-01 patch
 alignas(16) uint8_t g_hintEntries[(kMaxHintEntries + 1) * kMaxHintEntry];
 uint8_t* g_findTip = nullptr; // Find's entry while the bar draws
 ui::Text g_findTipText{};
@@ -3175,7 +3205,8 @@ uint8_t* ActionRecord(uint8_t action)
 {
     auto* g = static_cast<uint8_t*>(ui::G());
     uint8_t* u = g ? *reinterpret_cast<uint8_t**>(g + 0xd0) : nullptr;
-    return u && *reinterpret_cast<void**>(u) ? u + kUiBindings + action * greeneye::hints::kRecordSize : nullptr;
+    const uint64_t bindings = find_layout::F.uiBindings; // from the layout table (0: missing, the hint bar is off)
+    return bindings && u && *reinterpret_cast<void**>(u) ? u + 0x10 + bindings + action * greeneye::hints::kRecordSize : nullptr;
 }
 
 void HintBarBody(HintSpan* span, void* options)
@@ -3294,21 +3325,14 @@ uint64_t HintEntryHook(uint8_t* entry, void* params)
 // Redirects the screens' calls of the hint bar and the bar's call of an entry. Optional.
 void HookHintBar()
 {
-    if (const uint8_t* step = FindUnique("48 FF C6 49 83 C6 ?? 49 3B 74 24 08")) {
-        const size_t size = step[6];
-        if (size < 0x40 || size > kMaxHintEntry || size % 8) {
-            Log("hint bar: unexpected entry size 0x%zx - no tip in the bar", size);
-            return;
-        }
-        if (size != kHintEntry)
-            Log("hint bar: entries are 0x%zx bytes in this build", size);
-        kHintEntry = size;
-    } else {
-        Log("hint bar: entry size not found - no tip in the bar");
+    using find_layout::F;
+    if (!F.hintBar_ || F.hintEntrySize > kMaxHintEntry) {
+        Log("hint bar: off in this game version - no tip in the bar");
         return;
     }
-    uint8_t* bar = FindUnique("48 89 5C 24 20 55 56 57 41 54 41 55 48 8D 6C 24 C9 48 81 EC B0 00 00 00");
-    uint8_t* entry = FindFunction("48 81 EC ?? ?? 00 00 F6 41 1A 04");
+    kHintEntry = F.hintEntrySize; // (0x48 up to 11-04, 0x50 since)
+    uint8_t* bar = F.hintBar;
+    uint8_t* entry = F.hintEntry;
     uint8_t* calls[128];
     int barCalls = 0, entryCalls = 0;
     if (bar && entry) {
@@ -3330,8 +3354,7 @@ void HookHintBar()
         }
     }
     if (barCalls >= 1)
-        g_buttonHints = reinterpret_cast<ButtonHintsFn>(FindUnique(
-            "48 8B C4 48 89 58 10 48 89 70 18 55 57 41 56 48 8D A8 ?? FA FF FF 48 81 EC ?? 06 00 00 44 0F 29"));
+        g_buttonHints = reinterpret_cast<ButtonHintsFn>(F.buttonHints);
     skills::UsePageDrawing(barCalls >= 1);
     if (barCalls >= 1 && entryCalls == 1)
         Log("hint bar: Find's tip on the Skills page (%d screen calls)", barCalls);
@@ -3450,11 +3473,40 @@ bool QueueSearch(const char* text)
     return true;
 }
 
+// The game image as the layout table reads it: under the Greeneye Loader through its find/read (the exe's own bytes
+// under other mods' hooks); as the wsock32 proxy the code as it is in memory.
+layout::Source LayoutSource()
+{
+    auto log = [](const char* line) { Log("%s", line); };
+    if (hot::host)
+        return layout::GameSource(hot::host, log);
+    layout::Source s;
+    s.base = reinterpret_cast<uint8_t*>(GetModuleHandleW(nullptr));
+    auto* dos = reinterpret_cast<IMAGE_DOS_HEADER*>(s.base);
+    s.size = reinterpret_cast<IMAGE_NT_HEADERS64*>(s.base + dos->e_lfanew)->OptionalHeader.SizeOfImage;
+    s.find = [](const char* pattern) { return FindUnique(pattern); };
+    s.read = [](const void* p, void* out, size_t n) { memcpy(out, p, n); };
+    s.log = log;
+    return s;
+}
+
+// Every game value Find uses, found in this build (layout_table.cpp); a feature whose values are missing is off.
+// Runs first, before ui::Init / inv::Init / Init read the table.
+void ResolveLayout()
+{
+    layout::Table table(LayoutSource(), "Find");
+    find_layout::Resolve(table);
+    table.Report();
+}
+
 bool Init(const Config& config)
 {
     g_keys = config.keys;
     g_exact = config.exactMatch;
-    reflect::Init();
+    if (!find_layout::F.search) {
+        Log("inactive: the search is off in this game version (see the layout lines above)");
+        return false;
+    }
     ReadItemLayout();
     ui::ReadAssetLayout();
     inv::ReadLayout();
@@ -3471,23 +3523,12 @@ bool Init(const Config& config)
     g_afterArrivalMs = static_cast<ULONGLONG>(config.glow.nearSeconds * 1000.0f);
     g_nativeReady = nativehighlight::Init();
     skills::Init(); // optional: Find on the Skills page
-    {
-        const reflect::Stats st = reflect::GetStats();
-        Log("layout: %d game field offsets read from the game itself (%d moved since 2026-11-04, %d not found)", st.found, st.moved, st.missing);
-    }
-    uint8_t* playState = FindUnique("4C 8B DC 55 49 8D AB E8 FD FF FF 48 81 EC 10 03 00 00");
-    if (!playState) {
-        // Auto Loot (18-byte jump) or Creative Mode (safetyhook) may have hooked it already:
-        // find the code after the first 18 bytes, which neither overwrites.
-        uint8_t* after = FindUnique("48 8B 05 ?? ?? ?? ?? 48 8B 88 D0 00 00 00 48 8B 01 48 85 C0 0F 84 ?? ?? ?? ?? 4D 89 73 C8 4C 8B 70 38");
-        if (after && IsHookPatch(after - 18))
-            playState = after - 18;
-    }
-    uint8_t* spatial = FindUnique("48 89 54 24 10 55 57 41 56 48 8D AC 24 00 FE FF FF");
-    // UiCommandLoop by the code after its prologue (sub rsp; lea rax,[rcx+ui]; mov rdi,rcx; mov rcx,rax):
-    // the 2026-12-01 patch reordered its pushes and added a frame pointer, so its start comes from the
-    // exe's function table. Its first 13 bytes are still 8 whole pushes, so the hook length holds.
-    uint8_t* loop = FindFunction("48 81 EC ?? ?? 00 00 48 8D 81 ?? ?? 03 00 48 8B F9 48 8B C8");
+    // doPlayStateUi by the code after its first 18 bytes (Auto Loot or Creative Mode may hook it first).
+    // UiCommandLoop: the function holding the code after its prologue (the 2026-12-01 patch reordered its pushes and
+    // added a frame pointer); its first 13 bytes are still 8 whole pushes, so the hook length holds.
+    uint8_t* playState = find_layout::F.playState;
+    uint8_t* spatial = find_layout::F.spatial;
+    uint8_t* loop = find_layout::F.loop;
     if (!playState || !spatial || !loop) {
         Log("signatures: play state %p, markers %p, command loop %p", playState, spatial, loop);
         return false;
@@ -3506,16 +3547,11 @@ bool Init(const Config& config)
     }
     HookHintBar();
     // UiDispatch, called as it is (Quick Deposit may have hooked it; its jump leads on).
-    g_dispatch = reinterpret_cast<UiDispatchFn>(FindUnique("4C 8B DC 55 56 57 49 8D AB ?? ?? FF FF 48 81 EC ?? ?? 00 00 0F B6 02 48 8B F2 FF"));
-    if (!g_dispatch) {
-        uint8_t* after = FindUnique("48 81 EC ?? ?? 00 00 0F B6 02 48 8B F2 FF C8 48 8B F9");
-        if (after && IsHookPatch(after - 13))
-            g_dispatch = reinterpret_cast<UiDispatchFn>(after - 13);
-    }
+    g_dispatch = find_layout::F.keys ? reinterpret_cast<UiDispatchFn>(find_layout::F.dispatch) : nullptr;
     if (!g_dispatch)
         Log("signature not found: UiDispatch - the search cannot give back the keyboard; avoid Enter/Escape issues by clicking Cancel");
     // The chest window: mov [rsp+8], cl; push rbp/rbx/rsi/rdi/r12/r13 and r15 (r14 since the 2026-12-01 patch): 14 bytes.
-    if (uint8_t* dual = FindUnique("88 4C 24 08 55 53 56 57 41 54 41 55 41 ?? 48"))
+    if (uint8_t* dual = find_layout::F.chest ? find_layout::F.dual : nullptr)
         g_originalDual = reinterpret_cast<DualInventoryFn>(InstallHookChained(dual, reinterpret_cast<void*>(&DualInventoryHook), 14));
     if (!g_originalDual)
         Log("signature not found: chest window - found items do not light up, opening a chest does not end its glow");

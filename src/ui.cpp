@@ -49,7 +49,7 @@
 #include "log.h"
 #include "scan.h"
 #include "ui.h"
-#include "reflect.h"
+#include "layout_table.h"
 #include "projection_frame.h"
 
 namespace ui {
@@ -94,25 +94,25 @@ EndWidgetFn g_originalEnd = nullptr;
 BeginLabelFn g_beginLabel = nullptr;
 EndLabelFn g_endLabel = nullptr;
 void* g_afterButtons = nullptr; // return address of the dialog's "end the button row" call
-size_t kAssetSmallText = 0x10bbc;
-size_t kAssetBoxInnerGlow = 0xd3d0 + 0x120;
-size_t kAssetGlowBoxSmall = 0xd3d0 + 0x140;
-size_t kAssetBoxTicked = 0xba18 + 0x20;
-size_t kAssetBoxEmpty = 0xba18 + 0x30;
-size_t kAssetRoundedBox = 0xd3d0 + 0x180;
-size_t kAssetStorageIcon = 0xbbc8;
+size_t kAssetSmallText = 0;
+size_t kAssetBoxInnerGlow = 0;
+size_t kAssetGlowBoxSmall = 0;
+size_t kAssetBoxTicked = 0;
+size_t kAssetBoxEmpty = 0;
+size_t kAssetRoundedBox = 0;
+size_t kAssetStorageIcon = 0;
 constexpr uint32_t kHintColour = 0xffc8c8c8;
 constexpr float kHintAlpha = 0.6f;
 
-size_t kAssetMarkerFill = 0xbae8;
-size_t kAssetMarkerOutline = 0xbaf8;
-size_t kAssetMarkerIcon = 0xbb08;
-size_t kAssetMarkerFillColour = 0xe448;
+size_t kAssetMarkerFill = 0;
+size_t kAssetMarkerOutline = 0;
+size_t kAssetMarkerIcon = 0;
+size_t kAssetMarkerFillColour = 0;
 constexpr size_t kLocaCancel = 0x2110;
 // FbUiPrimitives (assets + 0xd3d0): circle +0x00, circleOutline +0x10, circleSoftGlow +0x20,
 // ringSoftGlow +0x30, triangle +0x50 (the menu arrow, 0xd2a0), gradients +0xa0.
-size_t kAssetSoftGlow = 0xd3d0 + 0x20;
-size_t kAssetRingGlow = 0xd3d0 + 0x30;
+size_t kAssetSoftGlow = 0;
+size_t kAssetRingGlow = 0;
 
 uint8_t* Assets()
 {
@@ -134,11 +134,12 @@ struct Widget {
     uint8_t* Handle() { return *reinterpret_cast<uint8_t**>(raw + 8); }
 };
 
-template <class T> bool Find(T& out, const char* name, const char* pattern)
+using find_layout::F; // every game value (layout_table.cpp)
+
+// A function from the layout table (missing ones are logged there).
+template <class T> bool Find(T& out, uint8_t* found)
 {
-    out = reinterpret_cast<T>(FindUnique(pattern));
-    if (!out)
-        Log("signature not found: %s", name);
+    out = reinterpret_cast<T>(found);
     return out != nullptr;
 }
 
@@ -469,8 +470,8 @@ void DrawRealHookBody(void* widget, const float* rect, uint32_t id, uint64_t col
     }
     g_inIconDraw = true;
     ++g_iconHits;
-    uint32_t glow = AssetImage(kAssetSoftGlow);
-    uint32_t ring = AssetImage(kAssetRingGlow);
+    uint32_t glow = F.markers ? AssetImage(kAssetSoftGlow) : 0;
+    uint32_t ring = F.markers ? AssetImage(kAssetRingGlow) : 0;
     if (glow)
         g_originalDrawReal(widget, rect, glow, Colour(g_iconColour, g_iconAlpha));
     g_originalDrawReal(widget, rect, id, colour);
@@ -603,18 +604,18 @@ bool HookIcons()
     if (!g_originalDrawReal)
         return false;
     // doItemSlot: mov rax, rsp; push rbp; push r15; lea rbp, [rax-228h] (13 bytes)
-    uint8_t* slot = FindUnique("48 8B C4 55 41 57 48 8D A8 D8 FD FF FF");
-    g_nineSlice = reinterpret_cast<NineSliceFn>(FindUnique("48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 20 57 48 83 EC 30 48 8B F2"));
+    uint8_t* slot = F.slots ? F.slot : nullptr;
+    g_nineSlice = reinterpret_cast<NineSliceFn>(F.nineSlice);
     if (slot && g_nineSlice && !IsAbsJumpPatch(slot) && SlotHookAvailable(slot))
         g_originalSlot = reinterpret_cast<SlotFn>(InstallHook(slot, reinterpret_cast<void*>(&SlotHook), 13));
     if (!g_originalSlot)
         Log("signatures: item slot %p, nine-slice %p - found items in a chest are not boxed", slot,
             reinterpret_cast<void*>(g_nineSlice));
     // DrawItemIcon: mov [rsp+10h], rbx; mov [rsp+20h], rbp; push rdi; sub rsp, 50h (15 bytes)
-    uint8_t* itemIcon = FindUnique("48 89 5C 24 10 48 89 6C 24 20 57 48 83 EC 50 49 8B D9 49 8B F8 48 8B E9 4D 85 C0 75 12 32 C0");
-    g_drawListImage = reinterpret_cast<DrawListImageFn>(FindUnique("48 89 5C 24 18 56 48 83 EC 50 0F B6 81 ?? ?? ?? ?? 4D 8B D9 45 8B D0 48 8B F2 48 8B D9 84 C0 74"));
-    g_getDrawList = reinterpret_cast<GetDrawListFn>(FindUnique("48 85 C9 74 0E 83 79 08 04 75 08 48 8B 81 ?? ?? ?? ?? C3 33 C0 C3"));
-    g_drawListNineSlice = reinterpret_cast<DrawListNineSliceFn>(FindUnique("48 89 5C 24 10 48 89 6C 24 18 48 89 74 24 20 57 48 81 EC 00 01 00 00 4C 8B 19 48 8B F2 48 8B 9C 24 38 01 00 00 48 8B F9"));
+    uint8_t* itemIcon = F.crafting ? F.drawItemIcon : nullptr;
+    g_drawListImage = reinterpret_cast<DrawListImageFn>(F.drawListImage);
+    g_getDrawList = reinterpret_cast<GetDrawListFn>(F.getDrawList);
+    g_drawListNineSlice = reinterpret_cast<DrawListNineSliceFn>(F.drawListNineSlice);
     if (itemIcon && g_drawListImage && g_getDrawList && SlotHookAvailable(itemIcon))
         g_originalItemIcon = reinterpret_cast<ItemIconFn>(InstallHookChained(itemIcon, reinterpret_cast<void*>(&ItemIconHook), 15));
     if (!g_originalItemIcon)
@@ -695,45 +696,30 @@ int TakeIconHits()
 bool Init()
 {
     bool ok = true;
-    g_root = reinterpret_cast<void**>(ResolveRipConsensus("48 8B 05 ?? ?? ?? ?? 48 8B 88 D0 00 00 00", 3, 7));
-    if (!g_root) {
-        Log("signature not found: G");
-        ok = false;
-    }
-    ok &= Find(g_project, "Project", "4C 8B DC 53 48 81 EC 10 01 00 00 F3 0F 10 2D ?? ?? ?? ??");
-    ok &= Find(g_begin, "BeginWidget", "40 53 48 83 EC 20 48 8B 05 ?? ?? ?? ?? 48 8B D9 45 33 C0");
-    ok &= Find(g_end, "EndWidget", "48 89 5C 24 18 48 89 74 24 20 57 48 83 EC 60 80 79 20 00");
-    ok &= Find(g_setSize, "SetSize", "48 89 54 24 08 0F 57 C0 F3 0F 10 54 24 08");
-    ok &= Find(g_uiCtx, "UiContext", "48 8B 05 ?? ?? ?? ?? C3 CC CC CC CC CC CC CC CC 4C 8B 41 28");
-    ok &= Find(g_image, "Image", "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 60 41 0F 10 10 33 C0 C7 44 24 30 97 69 E8 F9 48 89 44 24 34 48 8B D9 49 8B 48 08 48 8B FA 89 44 24 3C 66 48 0F 7E D0 48 0B C8 0F 10 44 24 30 0F 11 54 24 40 0F 11 44 24 50 75 ?? 48 83 C3 10 EB ?? 48 8B 43 10 48 8D 54 24 40 48 83 C3 10 45 33 C0");
-    ok &= Find(g_drawImage, "DrawImage", "4D 8B 09 45 8B 00 E9 ?? ?? ?? ?? CC");
-    // TextDialog by the code right after its prologue (sub rsp; save a register; lea rdx,[rcx+0x20]).
-    g_dialog = reinterpret_cast<DialogFn>(FindFunction("48 81 EC ?? ?? 00 00 48 89 ?? 18 48 8D 51 20"));
-    if (!g_dialog)
-        Log("signature not found: TextDialog");
-    ok &= g_dialog != nullptr;
-    ok &= Find(g_dialogInit, "DialogInit", "48 83 EC 28 0F 10 0D ?? ?? ?? ?? 48 C7 41 30 0A 00 00 00");
-    // Creative Mode hooks the text lookup; Find only calls it (through that hook, as the game
-    // does), so it is also found by the code after its first 18 bytes.
-    g_locaText = reinterpret_cast<LocaTextFn>(FindUnique("48 89 5C 24 10 48 89 74 24 18 55 57 41 55 41 56 41 57 48 8D AC 24 F0 F8 FF FF"));
-    if (!g_locaText) {
-        uint8_t* after = FindUnique("48 8D AC 24 F0 F8 FF FF 48 81 EC 10 08 00 00 4C 8B F1 48 C7 85 F0 00 00 00 40 00 00 00");
-        if (after && IsHookPatch(after - 18))
-            g_locaText = reinterpret_cast<LocaTextFn>(after - 18);
-    }
-    if (!g_locaText) {
-        Log("signature not found: LocaText");
-        ok = false;
-    }
-    g_closeKeyboard = reinterpret_cast<CloseKeyboardFn>(FindUnique("48 89 5C 24 08 48 89 74 24 18 89 54 24 10 57 48 83 EC 50 0F 10 05 ?? ?? ?? ?? 8B C2 C7 44 24 20 27 00 00 00 83 E0 0F"));
+    // Every function and value from the layout table (layout_table.cpp): the search needs all of these.
+    g_root = F.g;
+    ok &= F.search && g_root != nullptr;
+    ok &= Find(g_project, F.project);
+    ok &= Find(g_begin, F.begin);
+    ok &= Find(g_end, F.end);
+    ok &= Find(g_setSize, F.setSize);
+    ok &= Find(g_uiCtx, F.uiCtx);
+    ok &= Find(g_image, F.image);
+    ok &= Find(g_drawImage, F.drawImage);
+    // TextDialog: the function holding the code right after its prologue (sub rsp; save a register; lea rdx,[rcx+0x20]).
+    ok &= Find(g_dialog, F.dialog);
+    ok &= Find(g_dialogInit, F.dialogInit);
+    // LocaText by the code after its first 18 bytes (Creative Mode hooks it; Find only calls it, through that hook).
+    ok &= Find(g_locaText, F.locaText);
+    g_closeKeyboard = F.keys ? reinterpret_cast<CloseKeyboardFn>(F.closeKeyboard) : nullptr;
     // Optional: item icons that light up (see HighlightIcons).
-    if (!HookIcons())
+    if (!F.icons || !HookIcons())
         Log("signatures: image/draw - found items in an open chest do not light up");
     // Optional: the small hint line under the buttons.
-    g_beginLabel = reinterpret_cast<BeginLabelFn>(FindUnique("48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 18 41 56 48 83 EC 50 48 8B DA 41 0F B6 F9"));
-    g_endLabel = reinterpret_cast<EndLabelFn>(FindUnique("40 55 56 57 48 8D 6C 24 B9 48 81 EC F0 00 00 00 0F 29 BC 24 B0 00 00 00"));
+    g_beginLabel = F.hintLine ? reinterpret_cast<BeginLabelFn>(F.beginLabel) : nullptr;
+    g_endLabel = reinterpret_cast<EndLabelFn>(F.endLabel);
     // The dialog's "lea rcx,[rbp+x]; call EndWidget" after its button row (rowEnd + 4 is the call).
-    uint8_t* rowEnd = FindUnique("48 8D 4D ?? E8 ?? ?? ?? ?? 80 BD ?? ?? 00 00 00 48 8B B4 24 ?? ?? 00 00 74 ?? 33 D2");
+    uint8_t* rowEnd = F.hintLine ? F.rowEnd : nullptr;
     int32_t rowEndRel = 0; // the call as it was before the loader's redirect (a reload sees it otherwise)
     if (rowEnd)
         hot::Read(rowEnd + 5, &rowEndRel, sizeof(rowEndRel));
@@ -749,8 +735,8 @@ bool Init()
             reinterpret_cast<void*>(g_beginLabel), reinterpret_cast<void*>(g_endLabel), rowEnd);
     }
     // Optional: without these Tab still selects, but cannot fill in the field.
-    auto* fieldState = FindUnique("40 53 48 83 EC 30 48 8B 49 08 4C 8D 0D ?? ?? ?? ?? 44 89 44 24 20 41 B8 90 19 00 00");
-    g_setEditText = reinterpret_cast<SetEditTextFn>(FindUnique("48 89 5C 24 10 48 89 6C 24 18 56 57 41 56 B8 40 18 00 00"));
+    auto* fieldState = F.tabFill ? F.fieldState : nullptr;
+    g_setEditText = reinterpret_cast<SetEditTextFn>(F.setEditText);
     if (!fieldState || !g_setEditText || !HookFieldState(fieldState)) {
         g_setEditText = nullptr;
         Log("signatures: text field state %p, set text %p - Tab cannot fill in the field", fieldState,
@@ -767,26 +753,25 @@ void* G()
 // The client's view matrix (+0x1d20 in the build of 2026-11-04), its projection 0x40 after it.
 size_t ClientViewOffset()
 {
-    static const size_t offset = reflect::FromCode("ClientView", "11 87 ?? ?? ?? ?? 81 F9 D0 02 00 00", 2, "8B 86 ?? ?? ?? ?? 4C 8B B5 ?? ?? ?? ??", 2, 0x1d20);
-    return offset;
+    return F.clientView; // 0: missing (the glow is off then)
 }
 
 // UI bundle offsets from the game's type reflection (reflect.h); the literals are the build of 2026-11-04.
 void ReadAssetLayout()
 {
-    kAssetSmallText = reflect::Offset("keen::FbUiBundle", "namedStyles.defaultStyle", 0x10bbc);
-    kAssetMarkerFill = reflect::Offset("keen::FbUiBundle", "icons.genericIcons.hudMarkerFill", 0xbae8);
-    kAssetMarkerOutline = reflect::Offset("keen::FbUiBundle", "icons.genericIcons.hudMarkerOutline", 0xbaf8);
-    kAssetMarkerIcon = reflect::Offset("keen::FbUiBundle", "icons.genericIcons.hudMarkerQuestionMark", 0xbb08);
-    kAssetMarkerFillColour = reflect::Offset("keen::FbUiBundle", "hud.spatial.attentionMarkerQuestionFill", 0xe448);
-    kAssetSoftGlow = reflect::Offset("keen::FbUiBundle", "primitives.circleSoftGlow", 0xd3d0 + 0x20);
-    kAssetRingGlow = reflect::Offset("keen::FbUiBundle", "primitives.ringSoftGlow", 0xd3d0 + 0x30);
-    kAssetBoxInnerGlow = reflect::Offset("keen::FbUiBundle", "primitives.boxInnerGlow", 0xd3d0 + 0x120);
-    kAssetGlowBoxSmall = reflect::Offset("keen::FbUiBundle", "primitives.glowBoxSmall", 0xd3d0 + 0x140);
-    kAssetBoxTicked = reflect::Offset("keen::FbUiBundle", "icons.genericIcons.fulfilled", 0xba18 + 0x20);
-    kAssetBoxEmpty = reflect::Offset("keen::FbUiBundle", "icons.genericIcons.unfulfilled", 0xba18 + 0x30);
-    kAssetRoundedBox = reflect::Offset("keen::FbUiBundle", "primitives.roundedBoxSmall", 0xd3d0 + 0x180);
-    kAssetStorageIcon = reflect::Offset("keen::FbUiBundle", "icons.genericIcons.star5", 0xbbc8);
+    kAssetSmallText = F.assetSmallText;
+    kAssetMarkerFill = F.assetMarkerFill;
+    kAssetMarkerOutline = F.assetMarkerOutline;
+    kAssetMarkerIcon = F.assetMarkerIcon;
+    kAssetMarkerFillColour = F.assetMarkerFillColour;
+    kAssetSoftGlow = F.assetSoftGlow;
+    kAssetRingGlow = F.assetRingGlow;
+    kAssetBoxInnerGlow = F.assetBoxInnerGlow;
+    kAssetGlowBoxSmall = F.assetGlowBoxSmall;
+    kAssetBoxTicked = F.assetBoxTicked;
+    kAssetBoxEmpty = F.assetBoxEmpty;
+    kAssetRoundedBox = F.assetRoundedBox;
+    kAssetStorageIcon = F.assetStorageIcon;
 }
 
 void* Client()
@@ -844,7 +829,7 @@ void DrawSolids(const SolidRect* rects, size_t count, uint32_t colour, float alp
 
 void DrawMarker(float x, float y, float alpha)
 {
-    uint8_t* assets = Assets();
+    uint8_t* assets = F.markers ? Assets() : nullptr;
     if (!assets)
         return;
     Widget anchor;
@@ -882,7 +867,7 @@ void DrawMarker(float x, float y, float alpha)
 
 void DrawGlow(float x, float y, float radius, uint32_t colour, float alpha, bool ring)
 {
-    uint8_t* assets = Assets();
+    uint8_t* assets = F.markers ? Assets() : nullptr;
     if (!assets || radius <= 0.0f)
         return;
     Widget anchor;

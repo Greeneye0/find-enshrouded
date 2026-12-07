@@ -27,7 +27,7 @@
 #include <vector>
 #include "inventory.h"
 #include "log.h"
-#include "reflect.h"
+#include "layout_table.h"
 #include "scan.h"
 
 namespace inv {
@@ -74,11 +74,12 @@ size_t kItemDebugName = 0x820;
 // Field offsets from the game's own type reflection (reflect.h); the literals are the build of 2026-11-04.
 void ReadLayoutInner()
 {
-    kItemCategory = reflect::Offset("keen::ItemInfo", "category", 0xcc);
-    kItemWeaponType = reflect::Offset("keen::ItemInfo", "weaponCategoryReference", 0xd0);
-    kItemAmmoType = reflect::Offset("keen::ItemInfo", "ammunitionType", 0xcd);
-    kItemMaxStack = reflect::Offset("keen::ItemInfo", "maxStackSize", 0x14);
-    kItemDebugName = reflect::Offset("keen::ItemInfo", "debugName", 0x820);
+    using find_layout::F; // from the layout table (layout_table.cpp); the search is off when one is missing
+    kItemCategory = F.itemCategory;
+    kItemWeaponType = F.itemWeaponType;
+    kItemAmmoType = F.itemAmmoType;
+    kItemMaxStack = F.itemMaxStack;
+    kItemDebugName = F.itemDebugName;
 }
 
 constexpr uint8_t kCategoryWeapons = 2;
@@ -395,11 +396,10 @@ bool ReadPage(uint32_t entity, PageKind kind, Page& out)
 }
 
 
-template <class T> bool Find(T& out, const char* name, const char* pattern)
+// A function from the layout table (missing ones are logged there).
+template <class T> bool Find(T& out, uint8_t* found)
 {
-    out = reinterpret_cast<T>(FindUnique(pattern));
-    if (!out)
-        Log("signature not found: %s", name);
+    out = reinterpret_cast<T>(found);
     return out != nullptr;
 }
 
@@ -444,24 +444,15 @@ bool Init()
     bool ok = true;
     // Both hooked functions may already carry Quick Deposit's 12-byte jump: they are found by
     // the code that follows their first 12 bytes and hooked in a chain with it.
-    ok &= Find(viewInit, "ViewInit", "41 56 41 57 48 83 EC 60 4C 8B 09 48 8B D9");
-    ok &= Find(getEntityComponent, "GetEntityComponent", "40 53 48 83 EC 20 48 8B D9 E8 ?? ?? ?? ?? 48 8B C3 48 83 C4 20 5B C3 CC CC CC CC CC CC CC CC CC 4C 8B D1");
-    ok &= Find(getEntity, "GetEntity", "40 53 48 83 EC 20 48 8B 01 89 54 24 38 48 8D 54 24 38 48 8B 58 30 48 8D 8B 48 01 00 00 E8 ?? ?? ?? ?? 48 3B 83 58 01 00 00 73 ?? 48 8B 8B 88 01 00 00 48 8D 04 C1 48 85 C0 74 ?? 48 8B 00 48 83 C4 20 5B C3 33 C0 48 83 C4 20 5B C3 CC CC CC CC 40 53");
-    // Creative Mode hooks the item lookup too; safetyhook's 14-byte jump would also cover the
-    // code at +12, so it is also found by the code after its first 16 bytes.
-    itemLookup = FindUnique("48 8D 4A 38 48 8D 54 24 30 E8 ?? ?? ?? ?? 48 85 C0 74 ?? 48 8B 00");
-    if (itemLookup) {
-        itemLookup -= 12;
-    } else if (uint8_t* after = FindUnique("48 8D 54 24 30 E8 ?? ?? ?? ?? 48 85 C0 74 ?? 48 8B 00 48 83 C4 28 C3");
-               after && IsHookPatch(after - 16)) {
-        itemLookup = after - 16;
-    } else {
-        Log("signature not found: ItemInfoLookup");
-        ok = false;
-    }
+    // From the layout table: ViewInit by the code after its first 12 bytes, the item lookup by the code after its
+    // first 16 (Quick Deposit's 12-byte jump or Creative Mode's 14-byte one may be there already).
+    using find_layout::F;
+    ok &= Find(viewInit, F.viewInit);
+    ok &= Find(getEntityComponent, F.getEntityComponent);
+    ok &= Find(getEntity, F.getEntity);
+    ok &= Find(itemLookup, F.itemLookup);
     if (!ok)
         return false;
-    viewInit -= 12;
     static const uint8_t viewInitPrologue[] = {0x48, 0x89, 0x5C, 0x24, 0x10, 0x55, 0x56, 0x57, 0x41, 0x54, 0x41, 0x55};
     if (!IsHookPatch(viewInit) && !hot::Equal(viewInit, viewInitPrologue, sizeof(viewInitPrologue))) {
         Log("ViewInit: unexpected start");

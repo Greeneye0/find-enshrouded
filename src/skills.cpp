@@ -26,7 +26,7 @@
 #include <map>
 #include <type_traits>
 #include "log.h"
-#include "reflect.h"
+#include "layout_table.h"
 #include "scan.h"
 #include "ui.h"
 
@@ -89,12 +89,7 @@ void ReadScreenNumbers()
         g_menuScreen = menu;
     if (backpacks == 1)
         g_backpackScreen = backpack;
-    if (uint8_t* at = FindUnique("48 C7 85 ?? ?? ?? ?? 04 00 00 00 49 8D ?? ?? ?? ?? ?? B9 ?? ?? ?? ?? 48 0F 45 C8 0F B6 01 83 F8 06 0F 87")) {
-        int32_t tab = 0;
-        memcpy(&tab, at + 14, sizeof(tab));
-        if (tab > 0 && tab < 0x100000)
-            g_menuTab = tab;
-    }
+    g_menuTab = static_cast<int>(find_layout::F.menuTab); // from the layout table (0: not found)
     Log("skills: the menu's Skills tab %s (menu screens %d and %d, tab at +0x%x)", g_menuTab ? "found" : "not found", g_menuScreen,
         g_backpackScreen, g_menuTab);
 }
@@ -240,17 +235,17 @@ struct LayerScope {
 // UI bundle offsets from the game's type reflection (reflect.h); the literals are the build of 2026-11-04.
 void ReadAssetLayout()
 {
-    kSkillTree = reflect::Offset("keen::FbUiBundle", "menu.skilltree", 0xea10 + 0x20);
-    kRingGlow = reflect::Offset("keen::FbUiBundle", "primitives.ringSoftGlow", 0xd3d0 + 0x30);
-    const char* T = "keen::FbUiSkillTree";
-    kNodeHighlight = kSkillTree + reflect::Offset(T, "nodeHighlight", 0x18);
-    kNodeWidths[0] = kSkillTree + reflect::Offset(T, "nodes.root", 0xa8 + 0x08);
-    kNodeWidths[1] = kSkillTree + reflect::Offset(T, "nodes.simpleAttribute", 0xa8 + 0x6c);
-    kNodeWidths[2] = kSkillTree + reflect::Offset(T, "nodes.activeSkill", 0xa8 + 0x134);
-    kNodeWidths[3] = kSkillTree + reflect::Offset(T, "nodes.passiveSkill", 0xa8 + 0xd0);
-    kClassHints = reflect::Offset(T, "classHints", 0x78);
-    kHintSize = reflect::Size("keen::UiSkillTreeClassHint", 0x24);
-    kHintDegrees = reflect::Offset("keen::UiSkillTreeClassHint", "directionDegrees", 0x1c);
+    using find_layout::F; // from the layout table (layout_table.cpp); skill search is off when one is missing
+    kSkillTree = F.skillTree;
+    kRingGlow = F.assetRingGlow;
+    kNodeHighlight = kSkillTree + F.nodeHighlight;
+    kNodeWidths[0] = kSkillTree + F.nodeRoot;
+    kNodeWidths[1] = kSkillTree + F.nodeSimple;
+    kNodeWidths[2] = kSkillTree + F.nodeActive;
+    kNodeWidths[3] = kSkillTree + F.nodePassive;
+    kClassHints = F.classHints;
+    kHintSize = F.hintSize;
+    kHintDegrees = F.hintDegrees;
 }
 
 uint8_t* g_system = nullptr;
@@ -687,37 +682,29 @@ bool Init()
 {
     ReadScreenNumbers();
     ReadAssetLayout();
-    if (uint8_t* page = FindUnique("48 8B C4 89 50 10 89 48 08 55 56 57 41 54 41 55 41 56 41 57 48 8D A8 ?? ?? FF FF"))
+    using find_layout::F;
+    if (uint8_t* page = F.skillsPage ? F.treePage : nullptr)
         g_originalTreePage = reinterpret_cast<TreePageFn>(InstallHookChained(page, reinterpret_cast<void*>(&TreePageHook), 14));
     Log("skills: %s", g_originalTreePage ? "the skill tree's page is watched (every way to it counts as the Skills page)"
                                          : "the skill tree's page function not found: Skills tabs inside other screens are read from the menu's tab");
-    auto find = [](auto& out, const char* name, const char* pattern) {
-        out = reinterpret_cast<std::remove_reference_t<decltype(out)>>(FindUnique(pattern));
-        if (!out)
-            Log("skills: signature not found: %s", name);
+    // Every function from the layout table (layout_table.cpp; missing ones are logged there).
+    auto find = [](auto& out, uint8_t* found) {
+        out = reinterpret_cast<std::remove_reference_t<decltype(out)>>(found);
         return out != nullptr;
     };
-    bool ok = true;
-    ok &= find(g_uiCtx, "UiContext", "48 8B 05 ?? ?? ?? ?? C3 CC CC CC CC CC CC CC CC 4C 8B 41 28");
-    ok &= find(g_begin, "BeginWidget", "40 53 48 83 EC 20 48 8B 05 ?? ?? ?? ?? 48 8B D9 45 33 C0");
-    ok &= find(g_end, "EndWidget", "48 89 5C 24 18 48 89 74 24 20 57 48 83 EC 60 80 79 20 00");
-    ok &= find(g_setSize, "SetSize", "48 89 54 24 08 0F 57 C0 F3 0F 10 54 24 08");
-    ok &= find(g_image, "Image", "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 60 41 0F 10 10 33 C0 C7 44 24 30 97 69 E8 F9 48 89 44 24 34 48 8B D9 49 8B 48 08 48 8B FA 89 44 24 3C 66 48 0F 7E D0 48 0B C8 0F 10 44 24 30 0F 11 54 24 40 0F 11 44 24 50 75 ?? 48 83 C3 10 EB ?? 48 8B 43 10 48 8D 54 24 40 48 83 C3 10 45 33 C0");
-    ok &= find(g_drawImage, "DrawImage", "4D 8B 09 45 8B 00 E9 ?? ?? ?? ?? CC");
-    ok &= find(g_beginLayer, "BeginLayer", "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 50 48 8B 05 ?? ?? ?? ?? 45 8B D9 44 8B 8C 24 80 00 00 00 41 0F B6 D8");
-    ok &= find(g_endLayer, "EndLayer", "40 53 48 83 EC 20 48 89 74 24 38 48 8B D9 48 8B 35 ?? ?? ?? ?? 48 89 7C 24 40 48 8B 79 10 48 8B 09 E8");
-    if (!find(g_pushDepth, "PushDepth", "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 48 8B 1D ?? ?? ?? ?? 48 8B F1 0F B6 FA 48 8B 4B 18 E8") ||
-        !find(g_popDepth, "PopDepth", "48 8B 0D ?? ?? ?? ?? 48 8B 49 18 E9 ?? ?? ?? ?? 48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 48 8B F9 45 33 C0"))
+    bool ok = F.skills;
+    ok &= find(g_uiCtx, F.uiCtx);
+    ok &= find(g_begin, F.begin);
+    ok &= find(g_end, F.end);
+    ok &= find(g_setSize, F.setSize);
+    ok &= find(g_image, F.image);
+    ok &= find(g_drawImage, F.drawImage);
+    ok &= find(g_beginLayer, F.beginLayer);
+    ok &= find(g_endLayer, F.endLayer);
+    if (!find(g_pushDepth, F.pushDepth) || !find(g_popDepth, F.popDepth))
         g_pushDepth = nullptr; // the pulse goes over everything instead
-    ok &= find(g_named, "BeginNamedWidget", "48 89 5C 24 08 57 48 83 EC 20 48 8B 05 ?? ?? ?? ?? 48 8B F9 48 8B DA 45 33 C0 48 8B 52 10 48 8B 48 18 48 89 0F 48 C7 47");
-    // Creative Mode hooks the text lookup (see ui.cpp): also found by the code after its first 18 bytes.
-    g_locaText = reinterpret_cast<LocaTextFn>(FindUnique("48 89 5C 24 10 48 89 74 24 18 55 57 41 55 41 56 41 57 48 8D AC 24 F0 F8 FF FF"));
-    if (!g_locaText) {
-        uint8_t* after = FindUnique("48 8D AC 24 F0 F8 FF FF 48 81 EC 10 08 00 00 4C 8B F1 48 C7 85 F0 00 00 00 40 00 00 00");
-        if (after && IsHookPatch(after - 18))
-            g_locaText = reinterpret_cast<LocaTextFn>(after - 18);
-    }
-    ok &= g_locaText != nullptr;
+    ok &= find(g_named, F.named);
+    ok &= find(g_locaText, F.locaText); // by the code after its first 18 bytes (Creative Mode hooks it)
     g_ready = ok;
     Log(ok ? "skills: ready" : "skills: off (signatures above)");
     return ok;

@@ -1,3 +1,4 @@
+#include "layout_table.h"
 #include "hotapi.h"
 #include <windows.h>
 #include <intrin.h>
@@ -773,12 +774,12 @@ bool HookNext(uint8_t* next)
 bool Init() {
     g_sceneRenderer = FindSceneRenderer();
     Log("native: the renderer is at scene +0x%zx (from the game's scene wrappers)", g_sceneRenderer);
-    auto next = FindUnique("40 57 48 83 EC 20 4C 8B 01 48 8B FA 8B 41 08 4C 8B C9 49 3B 80 ?? 08 00 00");
-    auto setter = FindUnique("48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 18 41 56 48 83 EC 20 33 DB 4D 8B F0 48 8B FA 48 8B F1 48 39 5A 08 76 46 66 66 0F 1F 84 00 00 00 00 00 48 8B 07 41 B0 01 48 8B CE 8B 14 98 E8 ?? ?? ?? ?? 48 85 C0 74 1D 49 8B 0E 0F B6 14 0B 38 50 78");
-    auto instance = FindUnique("85 D2 74 29 48 8B 81 C8 01 00 00 44 8B C2 41 81 E0 FF FF FF 00 C1 EA 18");
-    auto color = FindUnique("40 53 48 83 EC 70 F3 0F 10 05 ?? ?? ?? ?? 48 8B D9 0F 29 74 24 60 0F 29 7C 24 50");
-    auto palette1 = FindUnique("8B 53 64 E8 ?? ?? ?? ?? 0F 28 C6 0F 28 CE 0F 28 D6 0F 10 18");
-    auto palette2 = FindUnique("8B 53 64 E8 ?? ?? ?? ?? 0F 28 C6 48 8D 8D ?? ?? ?? ?? 0F 28 CE 0F 28 D6 48 8B D3");
+    using find_layout::F; // every function from the layout table (layout_table.cpp)
+    if (!F.native) {
+        Log("native: off (a game function was not found; see the layout report)");
+        return false;
+    }
+    auto next = F.next, setter = F.setter, instance = F.instance, color = F.colour, palette1 = F.palette1, palette2 = F.palette2;
     if (!next || !setter || !instance || !color || !palette1 || !palette2 ||
         !DiscoverSystem("dynamic_render_model", g_systems[0]) ||
         !DiscoverSystem("static_render_model", g_systems[1])) {
@@ -796,13 +797,13 @@ bool Init() {
             Log("native: the palette call at %p goes to %p, not straight to the colour converter %p (another mod's hook)",
                 p, p + 8 + Read<int32_t>(p, 4), color);
     }
-    g_create=reinterpret_cast<CreateFn>(FindUnique("40 55 57 41 54 41 56 41 57 48 83 EC 30"));
-    g_transform=reinterpret_cast<TransformFn>(FindUnique("48 8B C4 44 88 48 20 4C 89 40 18 55"));
-    g_delete=reinterpret_cast<DeleteFn>(FindUnique("48 89 6C 24 20 57 41 54 41 56 48 83 EC 30"));
-    g_sdfDelete=reinterpret_cast<SdfDeleteFn>(FindUnique("85 D2 0F 84 ?? ?? ?? ?? 89 54 24 10 4C 8B DC 49 89 4B 08 55 53 56 49 8D 6B C8 48 81 EC 20 01 00 00 4C 8B 01 8B C2 48 8B F1 25 FF FF 0F 00"));
+    g_create = reinterpret_cast<CreateFn>(F.create);
+    g_transform = reinterpret_cast<TransformFn>(F.transform);
+    g_delete = reinterpret_cast<DeleteFn>(F.remove);
+    g_sdfDelete = reinterpret_cast<SdfDeleteFn>(F.sdfDelete);
     if (!g_sdfDelete) DevLog("native: the distance-field delete was not found; through-wall copies keep theirs");
-    g_bind=reinterpret_cast<BindFn>(FindUnique("48 89 5C 24 18 48 89 6C 24 20 56 41 54 41 57 48 83 EC 20 45 33 E4"));
-    g_upload=reinterpret_cast<UploadFn>(FindUnique("48 8B C4 48 89 48 08 55 53 56 57 41 54 41 55 41 56 41 57 48 8D 6C 24 88 48 81 EC 78 01 00 00 4C 8B 71 18"));
+    g_bind = reinterpret_cast<BindFn>(F.bind);
+    g_upload = reinterpret_cast<UploadFn>(F.upload);
     if (!g_create || !g_transform || !g_delete || !g_bind || !g_upload) {
         Log("native: render functions missing (create %p, transform %p, delete %p, bind %p, upload %p)",
             reinterpret_cast<void*>(g_create), reinterpret_cast<void*>(g_transform), reinterpret_cast<void*>(g_delete),
@@ -837,7 +838,7 @@ bool Init() {
     }
     // The frame function's call staging the render instances (mov rcx, r12; call; cmp qword [r12 + 0xa38], 0): the
     // copies are placed right before it. The map mod redirects it too; RedirectCall chains on whatever is there.
-    if (uint8_t* stage = FindUnique("49 8B CC E8 ?? ?? ?? ?? 49 83 BC 24 38 0A 00 00 00 74"))
+    if (uint8_t* stage = F.staging ? F.stage : nullptr)
         g_stageNext = reinterpret_cast<UploadFn>(RedirectCall(stage + 3, reinterpret_cast<void*>(&StageHook)));
     Log("native: through-wall copies %s", g_stageNext ? "placed before staging" : "placed with the model systems (staging call not found)");
     }

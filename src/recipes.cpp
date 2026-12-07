@@ -16,7 +16,7 @@
 #include <unordered_map>
 #include <unordered_set>
 #include "log.h"
-#include "reflect.h"
+#include "layout_table.h"
 
 namespace recipes {
 namespace {
@@ -34,15 +34,16 @@ size_t kOutputSize = 0x30; // outputs were read at the inputs' stride
 // Field offsets from the game's own type reflection (reflect.h); the literals are the build of 2026-11-04.
 void ReadLayoutInner()
 {
-    kRecipeSize = reflect::Size("keen::RecipeInfo", 0xa8);
-    kRecipeId = reflect::Offset("keen::RecipeInfo", "recipeId", 0x10);
-    kWorkshop = reflect::Offset("keen::RecipeInfo", "workshopId", 0x24);
-    kInputs = reflect::Offset("keen::RecipeInfo", "input", 0x28);
-    kOutputs = reflect::Offset("keen::RecipeInfo", "output", 0x30);
-    kDebugName = reflect::Offset("keen::RecipeInfo", "debugName", 0x78);
-    kStackSize = reflect::Size("keen::RecipeInputResource", 0x30);
-    kStackItem = reflect::Offset("keen::RecipeItemStackResource", "item", 0x10);
-    kOutputSize = reflect::Size("keen::RecipeItemStackResource", 0x18);
+    using find_layout::F; // from the layout table (layout_table.cpp); 0 when the recipes feature is off
+    kRecipeSize = F.recipeSize;
+    kRecipeId = F.recipeId;
+    kWorkshop = F.recipeWorkshop;
+    kInputs = F.recipeInputs;
+    kOutputs = F.recipeOutputs;
+    kDebugName = F.recipeDebugName;
+    kStackSize = F.stackSize;
+    kStackItem = F.stackItem;
+    kOutputSize = F.outputSize;
 }
 
 std::unordered_map<uint32_t, std::vector<uint32_t>> g_madeBy; // item -> workshops
@@ -90,6 +91,7 @@ bool LooksLikeRecipe(const Span& s, const uint8_t* r)
 // A recipes array at header: every record is a recipe. Adds them; returns how many.
 int TakeRegistry(const Span& s, const uint8_t* header)
 {
+    if (!find_layout::F.recipes) return 0; // its layout is not in this game version
     uint32_t count;
     const uint8_t* records = Array(s, header, kRecipeSize, count);
     if (!records || count < 64 || count > 200000 || records <= header)
@@ -146,6 +148,7 @@ double NowMs()
 // The region from `from` on, until the time is up: `from` becomes where it stopped (s.hi: the region is done).
 int ScanRegion(const Span& s, const uint8_t*& from, double deadline)
 {
+    if (!find_layout::F.recipes) return 0; // its layout is not in this game version
     int found = 0;
     __try {
         unsigned n = 0;
