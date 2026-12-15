@@ -1,0 +1,10 @@
+{
+  "id": "find-controls",
+  "name": "Find - Base Storage Search",
+  "author": "GreeneyeDS",
+  "side": "client",
+  "apiVersion": "0.2",
+  "version": "1.2.24",
+  "entryAssembly": "FindModControls.dll",
+  "description": "Search for an item and highlight the chests that hold it at your base."
+}

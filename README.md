@@ -128,3 +128,9 @@ come from the game's localisation, so the mod follows the game's language.
 
 MIT, see [LICENSE](LICENSE). Not affiliated with Keen Games. Made with the help of AI (Claude
 by Anthropic, with parts by OpenAI Codex).
+
+## Optional Kiln download
+
+Use the standard ZIP for a standalone install. For Kiln, import the Kiln ZIP with the Greeneye runtime installed and enable both entries on the client. Choose one installation method.
+
+Run `kiln/build.ps1` with the .NET SDK and Kiln installed to build the optional controls. The standalone build needs neither.

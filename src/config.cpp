@@ -249,7 +249,11 @@ Config LoadConfig()
 
 void SaveExactMatch(bool on)
 {
-    // Rewrites only the exact_match line (added at the end if missing); the rest stays as written.
+    SavePreference(kExactKey,on?"1":"0");
+}
+
+void SavePreference(const char* name,const std::string& value)
+{
     std::string out;
     bool done = false;
     if (FILE* f = fopen(greeneye::DataPath(kFile), "r")) {
@@ -260,8 +264,8 @@ void SaveExactMatch(bool on)
             std::string key = eq == std::string::npos ? "" : Trim(s.substr(0, eq));
             for (char& ch : key)
                 ch = static_cast<char>(tolower(static_cast<unsigned char>(ch)));
-            if (!done && key == kExactKey) {
-                out += std::string(kExactKey) + " = " + (on ? "1" : "0") + "\n";
+            if (!done && key == name) {
+                out += std::string(name) + " = " + value + "\n";
                 done = true;
             } else {
                 out += buf;
@@ -272,12 +276,12 @@ void SaveExactMatch(bool on)
     if (!done) {
         if (!out.empty() && out.back() != '\n')
             out += "\n";
-        out += std::string(kExactKey) + " = " + (on ? "1" : "0") + "\n";
+        out += std::string(name) + " = " + value + "\n";
     }
     if (FILE* f = fopen(greeneye::DataPath(kFile), "w")) {
         fputs(out.c_str(), f);
         fclose(f);
     } else {
-        Log("find.ini: could not save exact_match");
+        Log("find.ini: could not save %s",name);
     }
 }

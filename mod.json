@@ -1,7 +1,7 @@
 {
     "id": "find",
     "name": "Find - Base Storage Search",
-    "version": "1.2.23",
+    "version": "1.2.24",
     "dll": "find.dll",
     "side": "client",
     "api": 1,

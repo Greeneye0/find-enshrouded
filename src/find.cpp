@@ -23,6 +23,7 @@
 // 140b8c4c0 DualInventory(mode): the window of an opened chest (player + chest inventories),
 //           every frame it is open. While it draws, the found items' icons light up; opening
 //           it counts as reaching the nearest glowing chest.
+#include "kiln_controls.h"
 #include <windows.h>
 #include <algorithm>
 #include <intrin.h>
@@ -242,6 +243,7 @@ struct Index {
 };
 
 Bindings g_keys;
+greeneye::input::Binding fileOpen;
 greeneye::input::SharedBinding g_openPad;
 std::atomic<uint16_t> g_padHiddenNow{0};     // the search's own buttons while it is open
 std::atomic<ULONGLONG> g_padLiveUntil{0};    // the chord may open the search (play or inventory)
@@ -308,6 +310,7 @@ ULONGLONG g_clickAt = 0;       // the last click on a suggestion
 int g_hover = -1;              // the suggestion under the mouse
 constexpr ULONGLONG kDoubleClickMs = 500;
 ULONGLONG g_tabAt = 0;        // the field turns Tab into a space; that space is dropped
+int wallMode=0;
 bool g_exact = false;         // Exact match (find.ini exact_match): no matching by words
 bool g_exactKeyDown = false;
 int g_hiddenByExact = 0;      // results Exact match leaves out of the list
@@ -2306,6 +2309,37 @@ void Tick()
         g_chestWindowAt = 0;
     }
     if (g_hotPaused) return;
+    auto& controls=kiln_controls::link;
+    if(RefreshBindings(g_keys)){
+        fileOpen=g_keys.open;
+        controls.next=0;
+    }
+    if(controls.Poll("find")){
+        bool wasEnabled=controls.enabled;
+        controls.Field(1,controls.enabled);
+        bool exact=g_exact;
+        if(controls.Field(2,exact)){
+            if(g_open)ToggleExact(false);
+            else {g_exact=exact;SaveExactMatch(g_exact);}
+        }
+        if(controls.Field(3,wallMode,0,2)){
+            nativehighlight::SetThroughWalls(wallMode);
+            SavePreference("through_walls",wallMode==1?"icon":wallMode==2?"silhouette":"glow");
+        }
+        if(controls.Field(4,g_glowLifetimeMs,10000,3600000)) SavePreference("glow_seconds",std::to_string(g_glowLifetimeMs/1000.0));
+        if(controls.Field(5,g_arrivedMeters,5,200,10)) SavePreference("near_meters",std::to_string(g_arrivedMeters));
+        if(controls.Field(6,g_afterArrivalMs,0,60000)) SavePreference("near_seconds",std::to_string(g_afterArrivalMs/1000.0));
+        controls.Key(0,fileOpen,g_keys.open);
+        controls.Done();
+        if(wasEnabled && !controls.enabled){
+            if(g_open) CloseSearch(" (paused)");
+            g_openPending=false;
+            EndSearch();
+            skills::Clear();
+            g_openPad.Set({});
+        }
+    }
+    if(!controls.enabled)return;
     CraftingWindowTick();
     skills::Draw(Screen());
     DrawReskillHints();
@@ -2337,8 +2371,7 @@ void Tick()
     using namespace greeneye::input;
     auto held = [](int vk) { return KeyDown(vk); };
     bool focused = GameFocused();
-    if (RefreshBindings(g_keys))
-        Log("keys: open %s", BindingToText(g_keys.open).c_str());
+
     const PadState pad = ReadPad();
     const uint16_t padPressed = g_padNav.Update(pad.buttons, GetTickCount64());
     g_openPad.Set(g_keys.open);
@@ -3502,6 +3535,7 @@ void ResolveLayout()
 bool Init(const Config& config)
 {
     g_keys = config.keys;
+    fileOpen=g_keys.open;
     g_exact = config.exactMatch;
     if (!find_layout::F.search) {
         Log("inactive: the search is off in this game version (see the layout lines above)");
@@ -3511,7 +3545,8 @@ bool Init(const Config& config)
     ui::ReadAssetLayout();
     inv::ReadLayout();
     recipes::ReadLayout();
-    nativehighlight::SetThroughWalls(config.throughWalls);
+    wallMode=config.throughWalls;
+    nativehighlight::SetThroughWalls(wallMode);
     nativehighlight::SetDepositStyle(config.depositGlow);
     g_fpsTest = config.fpsTest;
     g_depositGlow = config.depositGlow;

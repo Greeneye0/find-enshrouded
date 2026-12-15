@@ -35,3 +35,4 @@ Config LoadConfig();
 
 // Remembers the dialog's Exact match setting in find.ini.
 void SaveExactMatch(bool on);
+void SavePreference(const char* name,const std::string& value);

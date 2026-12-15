@@ -1,4 +1,4 @@
-FIND - BASE STORAGE SEARCH  -  Enshrouded mod, version 1.2.23
+FIND - BASE STORAGE SEARCH  -  Enshrouded mod, version 1.2.24
 =============================================================
 
 Press Shift+F in your base, type what you are looking for, and the chests that hold it
@@ -139,7 +139,7 @@ GOOD TO KNOW
 
 CHANGES
 -------
-1.2.23
+1.2.24
 - Sturdier against game updates: Find now looks up everything it uses in the game when the
   game starts. If an update changes something Find needs, only the parts that depend on
   it switch off and the rest keeps working; find.log says which parts are off.

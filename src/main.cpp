@@ -1,3 +1,4 @@
+#include "kiln_controls.h"
 #include <windows.h>
 #include "config.h"
 #include "find.h"
@@ -6,7 +7,7 @@
 #include "log.h"
 #include "ui.h"
 
-#define FIND_VERSION "1.2.23"
+#define FIND_VERSION "1.2.24"
 
 bool LoadProxyTargets();
 
@@ -79,7 +80,8 @@ GREENEYE_MOD_START
         return false;
     hot::host = greeneye::HostHasHooks(host) ? host : nullptr;
     greeneye::UseHost(host); // the shared code's host: ui_mesh.h finds the through-wall outlines' functions with it
-    greeneye::SetDataDir(host->modDir);
+    greeneye::SetDataDir(kiln_controls::Storage(host->modDir,"find"));
+    kiln_controls::Import(L"find.ini");
     greeneye::Migrate("find.ini");
     return StartFind("Greeneye Loader", host);
 }
