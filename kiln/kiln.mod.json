@@ -1,8 +1,12 @@
 {
   "id": "find-controls",
-  "name": "Find - Base Storage Search",
+  "name": "Find - Optional Kiln Settings",
   "author": "GreeneyeDS",
   "side": "client",
+  "settingsFor": {
+    "engine": "greeneye",
+    "id": "find"
+  },
   "apiVersion": "0.2",
   "version": "1.2.24",
   "entryAssembly": "FindModControls.dll",
