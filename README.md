@@ -1,21 +1,27 @@
 # Find – Base Storage Search
 
+Search your base storage and highlight chests containing matching items.
+
+## One ZIP for standalone and Kiln
+
+Download **Find-Base-Storage-Search-1.2.24.zip** from [Releases](https://github.com/Greeneye0/find-enshrouded/releases/latest). Kiln is optional. Choose one method.
+
+**Standalone** — Close the game and copy `dbgcore.dll` and the `greeneye` folder beside `enshrouded.exe`. Skip the `kiln` folder. Keep existing settings and saves. On Linux or Steam Deck, follow `LINUX.txt`.
+
+**Kiln** — Close the game. In your Kiln profile, choose **Add Mod** and select the unopened ZIP. Keep both entries enabled, even if their names match. Greeneye runs the mod and Kiln provides the controls. Kiln includes the Greeneye runtime by default. If you disabled it, include it again in the runtime installer. Launch through Kiln and enter a world before checking or changing settings. The main menu may show defaults until the first sync.
+
+### Switching from standalone to Kiln
+
+Back up `greeneye/find` outside the game folder and leave the original folder in place. Keep the settings and player data. If moving all your manually installed Greeneye mods, move their standalone Greeneye loader (`dbgcore.dll` on Windows) to the backup before launching. Leave unrelated DLLs alone. If other mods still rely on that loader, check their requirements first. Follow the Kiln steps above and check your settings before cleaning up.
+
+If you already used **Add Mod**, import the universal ZIP into the same profile. Keep both current entries enabled. Removing the Greeneye entry leaves only the controls.
+
 An Enshrouded mod: press **Shift+F** in your base, type an item, a kind of item or a chest
 name, and the chests that hold it light up. Open one and the items you searched for glow gold.
 
 ![Find: the matching chests light up](dist/nexus/1-hero.png)
 
-## Install
-
-1. Close Enshrouded.
-2. Download the release zip and copy `wsock32.dll` into the game folder, next to
-   `enshrouded.exe` (Steam: right-click Enshrouded > Manage > Browse local files).
-3. Start the game, stand inside one of your bases and press Shift+F.
-
-Linux (Steam Deck, Proton, Wine): the release zip's `greeneye/linux/LINUX.txt` has the steps. In short, rename `dbgcore.dll` to `dinput8.dll` and add `WINEDLLOVERRIDES="dinput8=n,b" %command%` to the game's Steam launch options (needs Greeneye Loader 1.2.4, included).
-
-Uninstall: delete `wsock32.dll`, plus `find.ini` and `find.log` if present. Client-side only:
-servers and other players need nothing. Find only reads your chests; it never moves an item.
+Find runs on the client. Other players and servers need nothing.
 
 ## Use
 
@@ -129,8 +135,6 @@ come from the game's localisation, so the mod follows the game's language.
 MIT, see [LICENSE](LICENSE). Not affiliated with Keen Games. Made with the help of AI (Claude
 by Anthropic, with parts by OpenAI Codex).
 
-## Optional Kiln download
-
-Use the standard ZIP for a standalone install. For Kiln, import the Kiln ZIP with the Greeneye runtime installed and enable both entries on the client. Choose one installation method.
+## Building the optional controls
 
 Run `kiln/build.ps1` with the .NET SDK and Kiln installed to build the optional controls. The standalone build needs neither.
