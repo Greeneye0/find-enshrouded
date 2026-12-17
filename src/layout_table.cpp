@@ -221,6 +221,8 @@ void Resolve(layout::Table& t)
     F.fieldState = t.Function("fn.TextFieldState", "tab", kFieldState);
     F.setEditText = t.Function("fn.SetEditText", "tab", kSetEditText);
     t.Fixed("ui.widget", "search,slots,skills", 0x114, "widget +0x70 position, +0x114 rect, +0x6e flags; DrawImageReal's first 12 bytes checked");
+    t.Fixed("ui.drawKey", "search", 0x35214, "UI context +0x6ce0 draw list, +0x6ce8 key, +0x6cec pass, the layer table (minimap_layer.h: marks under "
+            "the map mod's minimap); the two keys must agree, else the marks draw on the HUD's own layer");
     F.assetSmallText = t.Field("assets.smallText", "search", B, "namedStyles.defaultStyle");
     F.assetMarkerFill = t.Field("assets.markerFill", "markers", B, "icons.genericIcons.hudMarkerFill");
     F.assetMarkerOutline = t.Field("assets.markerOutline", "markers", B, "icons.genericIcons.hudMarkerOutline");

@@ -51,6 +51,7 @@
 #include "ui.h"
 #include "layout_table.h"
 #include "projection_frame.h"
+#include "minimap_layer.h"
 
 namespace ui {
 namespace {
@@ -825,6 +826,34 @@ void DrawSolids(const SolidRect* rects, size_t count, uint32_t colour, float alp
         if (r.w>0 && r.h>0) g_originalDrawReal(widget.raw,&r.x,0,Colour((colour&0x00ffffffu)|(static_cast<uint32_t>((colour>>24)*(std::max)(0.f,(std::min)(1.f,alpha)))<<24),1.f));
     }
     g_end(widget.raw);
+}
+
+static minimap_layer::Saved g_underMinimap;
+
+void BeginUnderMinimap()
+{
+    __try {
+        auto* g = static_cast<uint8_t*>(G());
+        void* ctx = g ? *reinterpret_cast<void**>(g + 0x18) : nullptr;
+        const auto* window = g ? *reinterpret_cast<uint8_t**>(g + 0x10) : nullptr;
+        const bool under = window && minimap_layer::Begin(ctx, *reinterpret_cast<const uint32_t*>(window + 0x44), g_underMinimap);
+        static int was = -1;
+        if (ctx && *reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(ctx) + 8) == 4u && was != int(under)) {
+            was = under;
+            DevLog("marks: %s", under ? "under the map mod's minimap" : "on the HUD's own layer (no minimap)");
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        EndUnderMinimap();
+    }
+}
+
+void EndUnderMinimap()
+{
+    __try {
+        minimap_layer::End(g_underMinimap);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        g_underMinimap = {};
+    }
 }
 
 void DrawMarker(float x, float y, float alpha)

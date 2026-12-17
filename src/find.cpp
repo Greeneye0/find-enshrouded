@@ -2755,6 +2755,7 @@ void DrawGlows()
     if (nativehighlight::ThroughWalls() == 1) { // find.ini through_walls = icon: a marker over each, no 3D copies
         ui::ProjectionFrame camera;
         if (!ui::CaptureProjection(camera)) return;
+        ui::BeginUnderMinimap();
         for (const auto& target : targets) {
             float pos[]{target.position[0], target.position[1] + 1.f, target.position[2]};
             float x, y, depth;
@@ -2763,9 +2764,12 @@ void DrawGlows()
                 x >= camera.viewport[0] + camera.viewport[2] || y >= camera.viewport[1] + camera.viewport[3]) continue;
             ui::DrawMarker(x, y, target.alpha);
         }
+        ui::EndUnderMinimap();
         return;
     }
+    ui::BeginUnderMinimap();
     nativehighlight::DrawSilhouettes();
+    ui::EndUnderMinimap();
 }
 
 // Logs where a fault happened (module + offset) before the handler runs.
@@ -2873,6 +2877,7 @@ void SafeDrawGlows()
         DrawIconPreview();
 #endif
     } __except (FaultFilter(GetExceptionInformation(), "glows")) {
+        ui::EndUnderMinimap(); // the fault may have come between the two
         EndSearch();
         Log("glows: fault, cleared");
     }

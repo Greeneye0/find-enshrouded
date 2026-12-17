@@ -53,6 +53,10 @@ bool Project(const float world[3], float& x, float& y, float* depth = nullptr);
 
 // One marker in the style of the game's waypoint marker, centered on the screen point.
 void DrawMarker(float x, float y, float alpha);
+// Find's marks go under The Worst Map Mod's minimap while it shows (minimap_layer.h). Always pair them; End is safe to call
+// twice (and after a fault in between).
+void BeginUnderMinimap();
+void EndUnderMinimap();
 struct SolidRect { float x,y,w,h; };
 void DrawSolids(const SolidRect* rects, size_t count, uint32_t colour, float alpha);
 
