@@ -1,4 +1,4 @@
-FIND - BASE STORAGE SEARCH  -  Enshrouded mod, version 1.2.25
+FIND - BASE STORAGE SEARCH  -  Enshrouded mod, version 1.2.26
 =============================================================
 
 Press Shift+F in your base, type what you are looking for, and the chests that hold it
@@ -139,6 +139,9 @@ GOOD TO KNOW
 
 CHANGES
 -------
+1.2.26
+- Kiln no longer warns about a clash when this mod and another Greeneye mod change the same game function: the Greeneye loader runs both. Needs Kiln 0.2.0-dev.33.15 or newer.
+
 1.2.25
 - With The Worst Map Mod's minimap showing, Find's Icon and Silhouette marks now draw under the minimap instead of over it.
 - Optional Kiln settings are grouped into sections, with a picture for Enabled and for Through walls.
