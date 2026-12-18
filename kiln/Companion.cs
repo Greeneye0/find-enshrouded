@@ -5,14 +5,16 @@ using Kiln;
 
 namespace FindModControls;
 #pragma warning disable KILNX033
-public enum ThroughWallsMode { Glow, Icon, Silhouette }
+public enum ThroughWallsMode { [PreviewImage("previews/through-walls-glow.png")] Glow, [PreviewImage("previews/through-walls-icon.png")] Icon, [PreviewImage("previews/through-walls-silhouette.png")] Silhouette }
 
 public sealed class HighlightsOptions
 {
-    [Comment("Choose how to mark a result behind an obstacle.")]
+    [Comment("How to mark a result behind a wall. Glow lights the chest itself, Icon puts a marker over it and Silhouette draws its outline. If Glow lowers your frame rate, try Icon.")]
+    [PreviewImage("previews/through-walls-glow.png")]
     public ThroughWallsMode ThroughWalls { get; set; } = ThroughWallsMode.Glow;
     [Comment("Maximum highlight time. Starting another search clears the previous results.")]
     [Range(10, 3600, 1, Unit = "s")] public double Duration { get; set; } = 180;
+    public ArrivalOptions Arrival { get; set; } = new();
 }
 
 public sealed class ArrivalOptions
@@ -26,11 +28,11 @@ public sealed class ArrivalOptions
 public sealed class Preferences
 {
 [Comment("Enable searches. Pausing closes the dialog and clears current highlights. Disable both launcher entries to skip loading next time.")]
+    [PreviewImage("previews/find-search.png")]
     public bool Enabled { get; set; } = true;
     [Comment("Match the entire phrase instead of matching search words separately.")]
     public bool ExactMatch { get; set; } = false;
     public HighlightsOptions Highlights { get; set; } = new();
-    public ArrivalOptions Arrival { get; set; } = new();
 }
 
 #pragma warning restore KILNX033
@@ -44,8 +46,8 @@ new(s=>s.Enabled?1:0,(s,v)=>s.Enabled=v!=0,0,1),
         new(s=>s.ExactMatch?1:0,(s,v)=>s.ExactMatch=v!=0,0,1),
         new(s=>(int)s.Highlights.ThroughWalls,(s,v)=>s.Highlights.ThroughWalls=(ThroughWallsMode)v,0,2),
         new(s=>(int)Math.Round(s.Highlights.Duration*1000),(s,v)=>s.Highlights.Duration=v/1000.0,10000,3600000),
-        new(s=>(int)Math.Round(s.Arrival.Distance*10),(s,v)=>s.Arrival.Distance=v/10.0,5,200),
-        new(s=>(int)Math.Round(s.Arrival.FadeDelay*1000),(s,v)=>s.Arrival.FadeDelay=v/1000.0,0,60000)
+        new(s=>(int)Math.Round(s.Highlights.Arrival.Distance*10),(s,v)=>s.Highlights.Arrival.Distance=v/10.0,5,200),
+        new(s=>(int)Math.Round(s.Highlights.Arrival.FadeDelay*1000),(s,v)=>s.Highlights.Arrival.FadeDelay=v/1000.0,0,60000)
     };
     internal static readonly (string id,string label)[] Actions = {
 ("Search","Search off map")
@@ -128,7 +130,8 @@ new(s=>s.Enabled?1:0,(s,v)=>s.Enabled=v!=0,0,1),
             if(separateColor && i>=6 && i<=8)continue;
             var f=Fields[i];
             int want=f.Read(prefs), offset=4*(i+1);
-            if(want!=last[i] || (initial && i==0 && want==0)){
+            if(want!=last[i] || (initial && i==0 && want==0) ||
+               (initial && Id=="continue" && i==1 && want==1)){ // a hidden address stays hidden
                 view.Write(128+offset,Math.Clamp(want,f.Min,f.Max)-f.Min+1);
                 last[i]=want;
             } else if(view.ReadInt32(128+offset)==0){

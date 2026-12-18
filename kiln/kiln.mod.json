@@ -1,7 +1,8 @@
 {
   "id": "find-controls",
-  "name": "Find - Optional Kiln Settings",
+  "name": "Find Settings",
   "author": "GreeneyeDS",
+  "url": "https://www.nexusmods.com/enshrouded/mods/200",
   "side": "client",
   "settingsFor": {
     "engine": "greeneye",
@@ -10,5 +11,8 @@
   "apiVersion": "0.2",
   "version": "1.2.24",
   "entryAssembly": "FindModControls.dll",
-  "description": "Search for an item and highlight the chests that hold it at your base."
+  "description": "Adds Find's settings and keys to Kiln. The mod also works without this. Search for an item and highlight the chests that hold it at your base.",
+  "dependencies": {
+    "kiln": ">=0.2.0-dev.33.7"
+  }
 }

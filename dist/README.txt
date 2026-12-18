@@ -1,4 +1,4 @@
-FIND - BASE STORAGE SEARCH  -  Enshrouded mod, version 1.2.24
+FIND - BASE STORAGE SEARCH  -  Enshrouded mod, version 1.2.25
 =============================================================
 
 Press Shift+F in your base, type what you are looking for, and the chests that hold it
@@ -139,6 +139,10 @@ GOOD TO KNOW
 
 CHANGES
 -------
+1.2.25
+- With The Worst Map Mod's minimap showing, Find's Icon and Silhouette marks now draw under the minimap instead of over it.
+- Optional Kiln settings are grouped into sections, with a picture for Enabled and for Through walls.
+
 1.2.24
 - Sturdier against game updates: Find now looks up everything it uses in the game when the
   game starts. If an update changes something Find needs, only the parts that depend on

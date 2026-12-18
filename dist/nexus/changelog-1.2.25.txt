@@ -1,0 +1,2 @@
+With The Worst Map Mod's minimap showing, Find's Icon and Silhouette marks now draw under the minimap instead of over it.
+Optional Kiln settings are grouped into sections, with a picture for Enabled and for Through walls.
