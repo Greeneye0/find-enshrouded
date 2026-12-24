@@ -4,7 +4,7 @@ Search your base storage and highlight chests containing matching items.
 
 ## One ZIP for standalone and Kiln
 
-Download **Find-Base-Storage-Search-1.2.26.zip** from [Releases](https://github.com/Greeneye0/find-enshrouded/releases/latest). Kiln is optional. Choose one method.
+Download **Find-Base-Storage-Search-1.2.27.zip** from [Releases](https://github.com/Greeneye0/find-enshrouded/releases/latest). Kiln is optional. Choose one method.
 
 **Standalone** — Close the game and copy `dbgcore.dll` and the `greeneye` folder beside `enshrouded.exe`. On Linux or Steam Deck, follow `LINUX.txt`.
 

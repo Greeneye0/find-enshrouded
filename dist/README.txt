@@ -1,4 +1,4 @@
-FIND - BASE STORAGE SEARCH  -  Enshrouded mod, version 1.2.26
+FIND - BASE STORAGE SEARCH  -  Enshrouded mod, version 1.2.27
 =============================================================
 
 Press Shift+F in your base, type what you are looking for, and the chests that hold it
@@ -139,6 +139,13 @@ GOOD TO KNOW
 
 CHANGES
 -------
+1.2.27
+- Fixed: in some sessions Find searched only the first 8 slots of each chest and skipped
+  many ordinary chests, so items you had weren't found. It depended on where your base is
+  on the map (reported by Indiscriminate).
+- Ordinary storage chests count as chests again. Since the December 1 game update Find had
+  treated them as crafting stations.
+
 1.2.26
 - Kiln no longer warns about a clash when this mod and another Greeneye mod change the same game function: the Greeneye loader runs both. Needs Kiln 0.2.0-dev.33.15 or newer.
 

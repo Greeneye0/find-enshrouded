@@ -16,6 +16,7 @@
 // in that build: 16 link ids, then 16 InventoryCategory bytes) is detected at runtime as the
 // chest type whose link ids are non-player entities that have an Inventory.
 #include <windows.h>
+#include <intrin.h>
 #include <algorithm>
 #include <atomic>
 #include <cctype>
@@ -29,6 +30,7 @@
 #include "log.h"
 #include "layout_table.h"
 #include "scan.h"
+#include "setup_match.h"
 
 namespace inv {
 namespace {
@@ -48,6 +50,7 @@ constexpr uint32_t kFirstNonPlayerId = 0x400; // player entities use ids 1..0x3f
 constexpr uint16_t kDefaultInventory = 283;
 uint16_t g_typeInventory = kDefaultInventory; // detected on your own pages (DetectInventoryType)
 uint16_t g_typeSetup = 0;  // detected
+bool g_setupFromYou = false; // ...on your own character (DetectSetupType), the surer way
 uint16_t g_typeHotbar = 0; // detected: player component with the hotbar page ids at +0xa0/+0xa4
 // Detected: the component whose 8 bytes are a custom string id (CustomPlayerString). Like every
 // type number, it differs between worlds, so it is forgotten with the registry.
@@ -220,37 +223,6 @@ int EntityTypes(void* registry, uint32_t entity, uint16_t* out, int max)
     return n;
 }
 
-// Of the chest's types, the one whose first 16 ids are entities with an Inventory.
-uint16_t DetectSetupType(void* registry, uint32_t chest)
-{
-    uint16_t types[kComponentBits];
-    int n = EntityTypes(registry, chest, types, kComponentBits);
-    uint16_t best = 0;
-    int bestScore = 0;
-    for (int i = 0; i < n; ++i) {
-        auto* data = static_cast<uint32_t*>(Component(registry, types[i], chest));
-        if (!data)
-            continue;
-        // Page links with a valid page kind (+64), the chest's own page included: a one-page
-        // chest's setup links only to itself, and another component that merely holds a
-        // neighbouring chest's id (no kinds) must not win.
-        int score = 0;
-        __try {
-            const auto* kinds = reinterpret_cast<const uint8_t*>(data) + 64;
-            for (int k = 0; k < kMaxPages; ++k)
-                if (data[k] >= kFirstNonPlayerId && kinds[k] >= 1 && kinds[k] <= 5 && Component(registry, g_typeInventory, data[k]))
-                    ++score;
-        } __except (EXCEPTION_EXECUTE_HANDLER) {
-            score = 0;
-        }
-        if (score > bestScore) {
-            bestScore = score;
-            best = types[i];
-        }
-    }
-    return best;
-}
-
 // A component's first 16 u32 (page links) and the 16 bytes at +64 (their kinds).
 bool CopyLinks(const uint32_t* data, uint32_t* ids, uint8_t* kinds)
 {
@@ -261,6 +233,51 @@ bool CopyLinks(const uint32_t* data, uint32_t* ids, uint8_t* kinds)
         return false;
     }
     return true;
+}
+static_assert(kMaxPages == detail::kSetupPages && kFirstNonPlayerId == detail::kFirstPageEntity);
+
+// Of the entity's types, the one that reads as an InventorySetup with the most pages that have an Inventory
+// (setup_match.h). With player, only a type linking that character as its own equipment page counts.
+uint16_t BestSetupType(void* registry, uint32_t entity, bool player)
+{
+    uint16_t types[kComponentBits];
+    int n = EntityTypes(registry, entity, types, kComponentBits);
+    uint16_t best = 0;
+    int bestScore = 0;
+    for (int i = 0; i < n; ++i) {
+        auto* data = static_cast<uint32_t*>(Component(registry, types[i], entity));
+        uint32_t ids[kMaxPages] = {};
+        uint8_t kinds[kMaxPages] = {};
+        if (!data || !CopyLinks(data, ids, kinds))
+            continue;
+        if (player && !detail::LinksOwnEquipment(ids, kinds, entity))
+            continue;
+        // The entity's own page counts: a one-page chest's setup links only to itself.
+        int score = detail::SetupScore(ids, kinds, [&](uint32_t id) { return Component(registry, g_typeInventory, id) != nullptr; });
+        if (score > bestScore) {
+            bestScore = score;
+            best = types[i];
+        }
+    }
+    return best;
+}
+
+bool HasType(void* registry, uint32_t entity, uint16_t type)
+{
+    uint16_t types[kComponentBits];
+    int n = EntityTypes(registry, entity, types, kComponentBits);
+    return n > 0 && std::find(types, types + n, type) != types + n;
+}
+
+// The InventorySetup type: told on your own character when it can be, as long as the probe (a chest) has it too;
+// else on the probe. Told on a chest alone, Position passed for it in bases with x or z between 1024 and 1535 (a
+// one-page chest scores 1, and so did its coordinates), and Find then read only the first 8 slots of every chest
+// (Indiscriminate, 2026-12-24).
+uint16_t DetectSetupType(void* registry, uint32_t playerId, uint32_t probe, bool& fromYou)
+{
+    uint16_t type = BestSetupType(registry, playerId, true);
+    fromYou = type && HasType(registry, probe, type);
+    return fromYou ? type : BestSetupType(registry, probe, probe == playerId);
 }
 
 // How much a component looks like a page's Inventory: 8 stacks {item id, count, ...}, each empty
@@ -490,6 +507,7 @@ void Forget()
 {
     g_registry = nullptr;
     g_typeSetup = 0;
+    g_setupFromYou = false;
     g_typeInventory = kDefaultInventory; // types are numbered per session
     g_typePosition = kDefaultPosition;
     g_positionFound = false;
@@ -517,11 +535,25 @@ bool Ready(uint32_t playerId, const uint32_t* probes, int probeCount)
 {
     if (g_registry && g_typeSetup) {
         uint16_t tmp[1];
-        if (EntityTypes(g_registry, playerId, tmp, 1) >= 0)
+        if (EntityTypes(g_registry, playerId, tmp, 1) >= 0) {
+            // Told on a chest because your character's pages weren't there yet: ask your character again.
+            if (!g_setupFromYou && probeCount > 0) {
+                DetectInventoryType(g_registry, playerId);
+                bool fromYou = false;
+                uint16_t setup = DetectSetupType(g_registry, playerId, probes[0], fromYou);
+                if (fromYou) {
+                    if (setup != g_typeSetup)
+                        Log("InventorySetup type %u (not %u), told on your character", setup, g_typeSetup);
+                    g_typeSetup = setup;
+                    g_setupFromYou = true;
+                }
+            }
             return true;
+        }
         Log("client registry no longer knows you (another world?) - looking again");
         g_registry = nullptr;
         g_typeSetup = 0;
+        g_setupFromYou = false;
         g_typeHotbar = 0;
         g_typeCustomName = 0;
         g_typeItemState = 0;
@@ -545,13 +577,15 @@ bool Ready(uint32_t playerId, const uint32_t* probes, int probeCount)
             if (EntityTypes(reg, playerId, tmp, 1) < 0 || EntityTypes(reg, probe, tmp, 1) < 0)
                 continue;
             DetectInventoryType(reg, playerId); // before the setup type, which checks for Inventory
-            uint16_t setup = DetectSetupType(reg, probe);
+            bool fromYou = false;
+            uint16_t setup = DetectSetupType(reg, playerId, probe, fromYou);
             if (!setup)
                 continue;
             g_registry = reg;
             g_typeSetup = setup;
-            Log("client registry %p (of %d seen) by %s %u, InventorySetup type %u, %d item databases", reg, seen,
-                p < probeCount ? "chest" : "your own pages", probe, setup, ItemDbCount());
+            g_setupFromYou = fromYou;
+            Log("client registry %p (of %d seen) by %s %u, InventorySetup type %u (told on %s), %d item databases", reg, seen,
+                p < probeCount ? "chest" : "your own pages", probe, setup, fromYou ? "your character" : "the chest", ItemDbCount());
             return true;
         }
     }
@@ -836,48 +870,53 @@ int FindCrafters(const float lo[3], const float hi[3], bool (*isWorkshop)(uint32
 
 int KeepStorageChests(const uint32_t* magic, int magicCount, uint32_t* candidates, int n)
 {
-    // Types every magic chest has (bitset over the 640 component types)...
-    uint64_t required[kComponentBits / 64];
+    // A plain storage chest is a magic chest without the crafting-storage parts: it has the types every magic chest
+    // has, less a few (InventoryCraftingStock and its neighbour), and hardly any a magic chest lacks. Crafting
+    // stations have parts of their own, and planted bushes can't be named. Type numbers change, so only the sets are
+    // compared (as Quick Deposit does): two numbers written in here went stale with the 2026-12-01 game update, and
+    // plain chests then counted only as stations, which need two pages or more.
+    constexpr int kMaxMissing = 3, kMaxExtra = 1;
+    uint64_t required[kComponentBits / 64], known[kComponentBits / 64] = {};
     memset(required, 0xFF, sizeof(required));
     int counted = 0;
-    for (int m = 0; m < magicCount; ++m) {
+    auto typesOf = [](uint32_t entity, uint64_t* have) {
         uint16_t types[kComponentBits];
-        int k = EntityTypes(g_registry, magic[m], types, kComponentBits);
-        if (k < 0)
-            continue;
-        uint64_t have[kComponentBits / 64] = {};
+        int k = EntityTypes(g_registry, entity, types, kComponentBits);
         for (int i = 0; i < k; ++i)
             have[types[i] >> 6] |= 1ull << (types[i] & 63);
-        for (int w = 0; w < kComponentBits / 64; ++w)
+        return k;
+    };
+    for (int m = 0; m < magicCount; ++m) {
+        uint64_t have[kComponentBits / 64] = {};
+        if (typesOf(magic[m], have) < 0)
+            continue;
+        for (int w = 0; w < kComponentBits / 64; ++w) {
             required[w] &= have[w];
+            known[w] |= have[w];
+        }
         ++counted;
     }
     if (!counted)
         return 0;
-    // ...minus the ones only magic chests have: InventoryCraftingStock (284) and type 134,
-    // which plain chests lack (measured in build 1269579).
-    static const uint16_t kMagicOnly[] = {284, 134};
-    for (uint16_t t : kMagicOnly)
-        required[t >> 6] &= ~(1ull << (t & 63));
 
     int kept = 0, skipped = 0;
     for (int c = 0; c < n; ++c) {
-        uint16_t types[kComponentBits];
-        int k = EntityTypes(g_registry, candidates[c], types, kComponentBits);
         uint64_t have[kComponentBits / 64] = {};
-        for (int i = 0; i < k; ++i)
-            have[types[i] >> 6] |= 1ull << (types[i] & 63);
-        bool chest = k > 0;
-        for (int w = 0; w < kComponentBits / 64 && chest; ++w)
-            chest = (have[w] & required[w]) == required[w];
-        if (chest)
+        const int k = typesOf(candidates[c], have);
+        int missing = 0, extra = 0;
+        for (int w = 0; w < kComponentBits / 64; ++w) {
+            missing += static_cast<int>(__popcnt64(required[w] & ~have[w]));
+            extra += static_cast<int>(__popcnt64(have[w] & ~known[w]));
+        }
+        const bool named = !g_typeCustomName || have[g_typeCustomName >> 6] >> (g_typeCustomName & 63) & 1;
+        if (k > 0 && named && missing <= kMaxMissing && extra <= kMaxExtra)
             candidates[kept++] = candidates[c];
         else
             ++skipped;
     }
     static int lastSkipped = -1;
     if (skipped != lastSkipped)
-        Log("containers: %d are not storage chests (stations, plants...)", skipped);
+        Log("containers: %d are storage chests, %d are not (stations, plants...)", kept, skipped);
     lastSkipped = skipped;
     return kept;
 }
