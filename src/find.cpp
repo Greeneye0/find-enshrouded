@@ -54,6 +54,7 @@
 #include "skills.h"
 #include "strings.h"
 #include "ui.h"
+#include "window_chain.h"
 
 namespace find {
 namespace {
@@ -1428,22 +1429,30 @@ std::atomic<int> g_wheel{0};
 std::atomic<bool> g_wheelTaken{false};
 std::atomic<ULONGLONG> g_rawWheelAt{0};
 HWND g_wheelWindow = nullptr;
-WNDPROC g_previousProc = nullptr;
+LRESULT CALLBACK SearchWindowProc(HWND hwnd, UINT message, WPARAM wp, LPARAM lp);
+greeneye::WindowChain g_windowChain{&SearchWindowProc}; // (kept while another mod's procedure is in front of ours)
 
-LRESULT CALLBACK SearchWindowProc(HWND hwnd, UINT message, WPARAM wp, LPARAM lp)
+LRESULT CALLBACK SearchMessages(HWND hwnd, UINT message, WPARAM wp, LPARAM lp)
 {
-    if (message == WM_MOUSEWHEEL) {
+    if (message == WM_MOUSEWHEEL && g_wheelTaken.load()) {
         if (GetTickCount64() - g_rawWheelAt.load() >= 1000)
             g_wheel += GET_WHEEL_DELTA_WPARAM(wp);
         return 0;
     }
-    return CallWindowProcW(g_previousProc, hwnd, message, wp, lp);
+    return CallWindowProcW(g_windowChain.Next(), hwnd, message, wp, lp);
+}
+
+LRESULT CALLBACK SearchWindowProc(HWND hwnd, UINT message, WPARAM wp, LPARAM lp)
+{
+    return g_windowChain.Handle(hwnd, message, wp, lp, &SearchMessages);
 }
 
 HWND GameWindow();
 
 void CatchWheel(bool on)
 {
+    if (!on && !g_wheelWindow && g_windowChain.Window())
+        g_windowChain.Leave(); // (it was behind another mod's procedure when the search closed)
     if (on == (g_wheelWindow != nullptr))
         return;
     if (on) {
@@ -1451,18 +1460,14 @@ void CatchWheel(bool on)
         if (!hwnd)
             return;
         g_wheel = 0;
-        g_previousProc = reinterpret_cast<WNDPROC>(GetWindowLongPtrW(hwnd, GWLP_WNDPROC));
-        SetLastError(0);
-        if (!SetWindowLongPtrW(hwnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(&SearchWindowProc)) && GetLastError())
+        if (!g_windowChain.Join(hwnd))
             return;
         g_wheelWindow = hwnd;
         g_wheelTaken = true;
         return;
     }
     g_wheelTaken = false;
-    // Only put the old procedure back if nobody replaced ours in the meantime.
-    if (reinterpret_cast<WNDPROC>(GetWindowLongPtrW(g_wheelWindow, GWLP_WNDPROC)) == &SearchWindowProc)
-        SetWindowLongPtrW(g_wheelWindow, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(g_previousProc));
+    g_windowChain.Leave(); // (behind another mod's procedure it stays in the chain and passes messages on)
     g_wheelWindow = nullptr;
 }
 
