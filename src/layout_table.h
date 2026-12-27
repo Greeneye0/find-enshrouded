@@ -37,9 +37,13 @@ struct Layout {
     // ---- the 3D glow (render model pulse) ----
     uint8_t *next, *setter, *instance, *colour, *palette1, *palette2, *create, *transform, *remove, *sdfDelete, *bind, *upload, *stage;
 
+    // ---- an enemy after you (enemies.cpp) ----
+    uint8_t* componentById;
+    uint64_t clientStorage, actorState, stateHasAggro, stateInCombat;
+
     // ---- features ----
     bool search, keys, chest, dialog_, icons, slots, crafting, hintLine, tabFill, hintBar_, skills, skillsPage, recipes, native, staging,
-        words, markers;
+        words, markers, fight;
 };
 
 extern Layout F;

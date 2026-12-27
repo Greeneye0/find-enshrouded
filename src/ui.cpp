@@ -2,6 +2,7 @@
 #include "../../common/ui_mesh.h"
 #include "hotapi.h"
 #include "../../common/game_hints.h"
+#include "../../common/text_wrap.h"
 // The game's immediate-mode UI (build 1269579).
 //
 // G = *0x14281b498. *(G + 200): UI assets and localized texts (image references are 16 bytes,
@@ -1694,6 +1695,73 @@ bool DrawStorageIcon(float cx, float cy, float size, uint32_t rgba, float alpha)
 bool DrawAssetIcon(size_t asset, float cx, float cy, float size, uint32_t rgba, float alpha)
 {
     return DrawImageAt(cx - size / 2, cy - size / 2, size, size, asset, rgba, alpha, "findCompass");
+}
+
+static float LineWidth(const char* utf8) { return wrap::Width(std::string(utf8)); } // (a string has no place beside a __try)
+
+bool DrawHudLine(const char* utf8, float screenWidth, float alpha)
+{
+    uint8_t* assets = Assets();
+    auto& n = greeneye::hints::Game();
+    if (!assets || !n.beginLayer || !n.endLayer || !n.named || !n.end || !g_begin || !g_end || !g_drawImage || !g_beginLabel || !g_endLabel)
+        return false;
+    constexpr float kTop = 90.0f, kHeight = 60.0f, kEdge = 3.0f, kTextTop = 16.0f; // as Undying Flameborn's line
+    const float w = (std::min)(LineWidth(utf8) + 48.0f, screenWidth - 40.0f), x = (screenWidth - w) / 2;
+    __try {
+        alignas(16) uint8_t layer[0x400]{};
+        const auto layerName = greeneye::hints::MakeText("findHudLine");
+        n.beginLayer(layer, &layerName, 1, 0x17, -1, 0);
+        alignas(16) uint8_t root[0x80]{};
+        n.named(root, &layerName);
+        {
+            const uint32_t none[4]{};
+            auto band = [&](float top, float height, uint32_t rgba) {
+                Widget box;
+                g_begin(box.raw, 0);
+                if (uint8_t* node = box.Handle()) {
+                    *reinterpret_cast<uint16_t*>(node + 0x6e) = 0x0101;
+                    *reinterpret_cast<uint64_t*>(node + 0x70) = Pack(x, top);
+                    g_setSize(node, Pack(w, height));
+                    float rect[4];
+                    memcpy(rect, node + 0x114, sizeof(rect));
+                    const uint64_t c = Colour(rgba, alpha);
+                    if (DrawPass()) {
+                        g_drawImage(box.raw, rect, none, &c);
+                        if (static int logged = 0; logged < 6 && ++logged) DevLog("hud line: band at %.0f %.0f %.0f %.0f", rect[0], rect[1], rect[2], rect[3]);
+                    }
+                }
+                g_end(box.raw);
+            };
+            band(kTop, kHeight, 0xf0201711u);
+            band(kTop, kEdge, 0xff68cce8u);
+            Widget line;
+            g_begin(line.raw, 0);
+            if (uint8_t* node = line.Handle()) {
+                *reinterpret_cast<uint16_t*>(node + 0x6e) = 0x0101;
+                *reinterpret_cast<uint64_t*>(node + 0x70) = Pack(x, kTop + kTextTop);
+                g_setSize(node, Pack(w, 30.0f));
+            }
+            const Text text = MakeText(utf8);
+            alignas(16) uint8_t label[0x400] = {};
+            g_beginLabel(label, &text, assets + kAssetSmallText, 0);
+            if (uint8_t* node = *reinterpret_cast<uint8_t**>(label + 8)) {
+                *reinterpret_cast<uint16_t*>(node + 0x6c) = 0x0202; // centred
+                *reinterpret_cast<uint64_t*>(node + 0x90) = Pack(1, 0);
+            }
+            label[0x3d] = 1;
+            *reinterpret_cast<uint32_t*>(label + 0xb0) = kCheckLabelColour;
+            *reinterpret_cast<float*>(label + 0xb4) = alpha;
+            g_endLabel(label);
+            g_end(line.raw);
+        }
+        n.end(root);
+        n.endLayer(layer);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        static bool logged;
+        if (!logged) { logged = true; Log("hud line: fault drawing it"); }
+        return false;
+    }
 }
 
 bool DrawSmallLabel(float x, float y, const char* utf8)

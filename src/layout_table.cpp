@@ -37,6 +37,12 @@ constexpr char kGetEntity[] = "40 53 48 83 EC 20 48 8B 01 89 54 24 38 48 8D 54 2
                               "73 ?? 48 8B 8B 88 01 00 00 48 8D 04 C1 48 85 C0 74 ?? 48 8B 00 48 83 C4 20 5B C3 33 C0 48 83 C4 20 5B C3 CC CC CC CC 40 53";
 constexpr char kItemLookupAfter[] = "48 8D 54 24 30 E8 ?? ?? ?? ?? 48 85 C0 74 ?? 48 8B 00 48 83 C4 28 C3";
 
+// ---- an enemy after you ----
+// The component of an entity by its type's id: (out, storage, id, entity). The game hands it the client's own storage,
+// [client + ??], at both sites.
+constexpr char kComponentById[] = "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 20 57 48 83 EC 30 48 8B E9";
+constexpr char kStorage1[] = "49 8B 95 ?? ?? ?? ?? 44 8B CB E8 ?? ?? ?? ?? 48 8B 30", kStorage2[] = "49 8B 97 ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8B 18";
+
 // ---- the dialog ----
 constexpr char kProject[] = "4C 8B DC 53 48 81 EC 10 01 00 00 F3 0F 10 2D ?? ?? ?? ??";
 constexpr char kBegin[] = "40 53 48 83 EC 20 48 8B 05 ?? ?? ?? ?? 48 8B D9 45 33 C0";
@@ -152,6 +158,7 @@ void Resolve(layout::Table& t)
     t.Declare("staging", "the glow through walls");
     t.Declare("words", "item categories and rarities in the game's words");
     t.Declare("markers", "the glow's markers and the dialog's pictures");
+    t.Declare("fight", "staying closed while an enemy is after you");
     const auto& s = t.Src();
     const char* B = "keen::FbUiBundle";
     const char* I = "keen::ItemInfo";
@@ -322,6 +329,15 @@ void Resolve(layout::Table& t)
     t.Fixed("native.renderer", "native", 0x78, "render instance fields +0x78, +0x108, +0x130; the render systems are found by name at run time "
                                                "and their counts checked");
 
+    // ---- an enemy after you ----
+    F.componentById = t.Function("fn.ComponentById", "fight", kComponentById);
+    F.clientStorage = t.Code("client.storage", "fight", kStorage1, 3, kStorage2, 3, 0x40, 0x10000);
+    F.actorState = t.Field("BaseActor.currentState", "fight", "keen::ecs::BaseActor", "currentState");
+    F.stateHasAggro = t.Enum("StateFlag.HasAggro", "fight", "keen::actor::StateFlag", "HasAggro");
+    F.stateInCombat = t.Enum("StateFlag.InCombat", "fight", "keen::actor::StateFlag", "InCombat");
+    t.Check("StateFlag.HasAggro", F.stateHasAggro < 64, "not a bit of the state mask");
+    t.Check("StateFlag.InCombat", F.stateInCombat < 64, "not a bit of the state mask");
+
     F.search = t.On("search");
     t.Requires("keys", "search");
     F.keys = t.On("keys");
@@ -352,6 +368,8 @@ void Resolve(layout::Table& t)
     F.words = t.On("words");
     t.Requires("markers", "search");
     F.markers = t.On("markers");
+    t.Requires("fight", "search");
+    F.fight = t.On("fight");
 }
 
 } // namespace find_layout

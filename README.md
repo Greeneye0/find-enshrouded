@@ -4,7 +4,7 @@ Search your base storage and highlight chests containing matching items.
 
 ## One ZIP for standalone and Kiln
 
-Download **Find-Base-Storage-Search-1.2.28.zip** from [Releases](https://github.com/Greeneye0/find-enshrouded/releases/latest). Kiln is optional. Choose one method.
+Download **Find-Base-Storage-Search-1.2.29.zip** from [Releases](https://github.com/Greeneye0/find-enshrouded/releases/latest). Kiln is optional. Choose one method.
 
 **Standalone** — Close the game and copy `dbgcore.dll` and the `greeneye` folder beside `enshrouded.exe`. On Linux or Steam Deck, follow `LINUX.txt`.
 
@@ -29,8 +29,9 @@ Find runs on the client. Other players and servers need nothing.
 
 1. Stand inside one of your bases and press **Shift+F** (changeable in `find.ini`). Find
    only opens while you are playing or in your backpack, never while you type in chat,
-   rename something or write on a signpost. Outside a base it only says so: the field
-   stays empty and Enter or Esc closes it.
+   rename something or write on a signpost. Outside a base a line on the screen says so, and
+   the search stays closed. It also stays closed while an enemy is after you, so LB+X on a
+   controller blocks and attacks as usual.
 2. Type an item, a chest name, or a kind of item. Suggestions appear as you type.
    - **Tab / Shift+Tab** (or Down / Up) go through the suggestions, or click one with the
      mouse to find it right away. **Enter** finds, **Esc** cancels.

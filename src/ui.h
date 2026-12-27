@@ -46,6 +46,9 @@ bool DrawPass();
 // Any of the game's UI textures (FbUiBundle offset) the same way, and a small label (dev previews).
 bool DrawAssetIcon(size_t asset, float cx, float cy, float size, uint32_t rgba, float alpha);
 bool DrawSmallLabel(float x, float y, const char* utf8);
+// A line of text on a dark band under the compass, centred on a screen this wide (UI units). Call it in every UI pass
+// while it shows.
+bool DrawHudLine(const char* utf8, float screenWidth, float alpha);
 
 // --- world markers, drawn inside the HUD's spatial elements window ---
 

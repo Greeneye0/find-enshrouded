@@ -1,4 +1,4 @@
-FIND - BASE STORAGE SEARCH  -  Enshrouded mod, version 1.2.28
+FIND - BASE STORAGE SEARCH  -  Enshrouded mod, version 1.2.29
 =============================================================
 
 Press Shift+F in your base, type what you are looking for, and the chests that hold it
@@ -62,7 +62,8 @@ USE
   you searched for glows in its recipe list.
 
 Find opens only while you play or have your backpack open, never while you type in chat,
-rename something or write on a signpost.
+rename something or write on a signpost. While an enemy is after you the shortcut stays the
+game's, so LB+X on a controller blocks and attacks as usual.
 
 
 THE SKILL TREE
@@ -88,7 +89,7 @@ WHAT YOU CAN SEARCH FOR
   and its variants) are not searched, as every unnamed chest would match.
 
 Find searches the chests and crafting stations of the base you stand in. Outside a base it
-says so.
+stays closed and a short message says so.
 
 
 SETTINGS
@@ -143,6 +144,15 @@ GOOD TO KNOW
 
 CHANGES
 -------
+1.2.29
+- On a controller, LB+X blocks and attacks in a fight instead of opening the search. Find
+  stays closed until about 3 seconds after no enemy is after you anymore (reported by
+  FrostdevFelup).
+- Outside your bases the shortcut no longer opens an empty search box. A short message
+  tells you to stand inside a base, and the game gets the keys and buttons.
+- Pressing the shortcut during a fight in your base shows a short message too. From your
+  backpack you can still search there, and the skill tree search still opens anywhere.
+
 1.2.28
 - The highlight and your clicks follow each row's real height, so results that wrap onto a
   second line are marked and picked correctly (reported by FrostdevFelup).

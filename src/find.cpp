@@ -42,6 +42,8 @@
 #include <vector>
 #include "config.h"
 #include "ecsnames.h"
+#include "enemies.h"
+#include "shortcut.h"
 #include "knowledge.h"
 #include "recipes.h"
 #include "find.h"
@@ -321,6 +323,11 @@ bool g_exactKeyDown = false;
 int g_hiddenByExact = 0;      // results Exact match leaves out of the list
 ULONGLONG g_exactAt = 0;      // Ctrl+E may type an e into the field; dropped like Tab's space
 bool g_openPending = false;   // the hotkey was pressed; open once it is released
+bool g_openByPad = false;      // it was the controller's
+shortcut::Fight g_fight;       // an enemy is after you
+std::string g_hudLine;         // a line on the HUD for a few seconds: why the search did not open
+ULONGLONG g_hudLineAt = 0;
+constexpr ULONGLONG kHudLineMs = 3500, kHudLineFadeMs = 300;
 constexpr ULONGLONG kTabSpaceMs = 400;
 
 int Screen();
@@ -391,6 +398,34 @@ float g_baseLo[3], g_baseHi[3]; // the bounds of the base BaseChests found
 
 double DevMs();
 double g_devReadMs, g_devNameMs, g_devPosMs;
+// The base whose box pos is in, or null. bases: the world's list of them.
+uint8_t* BaseAt(uint8_t* bases, const float pos[3])
+{
+    const uint32_t count = At<uint32_t>(bases, kRegBaseCount);
+    for (uint32_t b = 0; b < count && b < 1024; ++b) {
+        uint8_t* base = bases + kRegBases + b * kBaseStride;
+        const float* lo = &At<float>(base, kBaseMin);
+        const float* hi = &At<float>(base, kBaseMax);
+        if (pos[0] >= lo[0] && pos[0] < hi[0] && pos[1] >= lo[1] && pos[1] < hi[1] && pos[2] >= lo[2] && pos[2] < hi[2])
+            return base;
+    }
+    return nullptr;
+}
+
+// Whether you stand in one of your bases, as the search will see it (BaseChests): cheap enough for every frame.
+bool InBase()
+{
+    __try {
+        void* client = GameClient();
+        auto* world = client ? At<uint8_t*>(client, kClientWorld) : nullptr;
+        auto* bases = world ? At<uint8_t*>(world, kWorldBases) : nullptr;
+        float pos[3];
+        return bases && At<uint8_t*>(bases, kRegPermissions) == world + kWorldPermissions && PlayerPosition(pos) && BaseAt(bases, pos);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
 bool BaseChests(std::vector<uint32_t>& out, std::string& why)
 {
     void* client = GameClient();
@@ -409,15 +444,7 @@ bool BaseChests(std::vector<uint32_t>& out, std::string& why)
     }
     float pos[3];
     PlayerPosition(pos);
-    uint8_t* base = nullptr;
-    uint32_t baseCount = At<uint32_t>(reg, kRegBaseCount);
-    for (uint32_t b = 0; b < baseCount && b < 1024 && !base; ++b) {
-        uint8_t* cand = reg + kRegBases + b * kBaseStride;
-        const float* lo = &At<float>(cand, kBaseMin);
-        const float* hi = &At<float>(cand, kBaseMax);
-        if (pos[0] >= lo[0] && pos[0] < hi[0] && pos[1] >= lo[1] && pos[1] < hi[1] && pos[2] >= lo[2] && pos[2] < hi[2])
-            base = cand;
-    }
+    uint8_t* base = BaseAt(reg, pos);
     if (!base) {
         why = "not inside a base";
         return false;
@@ -2324,6 +2351,72 @@ bool NothingTyped()
 
 int g_openScreen = -1; // the screen the search opened on
 
+#ifdef FIND_DEV
+int g_devFight = 0;       // @dev-fight: 1 as if an enemy were after you, 2 as if none were, 0 the game's word
+bool g_devOutside = false; // @dev-outside 1: as if you stood outside your bases
+#endif
+
+// Where the shortcut is pressed (shortcut.h).
+shortcut::Place PlaceNow(int screen)
+{
+    shortcut::Place p;
+    if (skills::IsScreen(screen)) {
+        p.screen = shortcut::Screen::Skills;
+    } else if (screen == kScreenPlaying || screen == kScreenInventory) {
+        p.screen = screen == kScreenPlaying ? shortcut::Screen::Playing : shortcut::Screen::Inventory;
+        p.inBase = InBase();
+#ifdef FIND_DEV
+        p.inBase = p.inBase && !g_devOutside;
+#endif
+        if (screen == kScreenPlaying) {
+            bool enemy = enemies::AfterYou(GameClient());
+#ifdef FIND_DEV
+            enemy = g_devFight ? g_devFight == 1 : enemy;
+#endif
+            const bool was = g_fight.on;
+            p.fight = g_fight.Update(enemy, GetTickCount64());
+            if (static int logged = 0; was != p.fight && logged < 10) { // (the first five: whether it is told right, also in a joined world)
+                ++logged;
+                Log("fight: %s (states %llx)", p.fight ? "an enemy is after you, the shortcut is the game's" : "over", static_cast<unsigned long long>(enemies::LastStates()));
+            }
+        }
+    }
+    return p;
+}
+
+// Why the search didn't open, on the HUD.
+void SayNotOpened(shortcut::Answer answer)
+{
+    if (answer != shortcut::Answer::SayNotInBase && answer != shortcut::Answer::SayFight)
+        return;
+    const bool fight = answer == shortcut::Answer::SayFight;
+    g_fight.told = g_fight.told || fight;
+    strings::Detect();
+    g_hudLine = strings::Get(fight ? strings::InFight : strings::NotInBase);
+    g_hudLineAt = GetTickCount64();
+    if (static int logged = 0; logged < 10) {
+        ++logged;
+        Log("hotkey: %s, the search doesn't open", fight ? "an enemy is after you" : "not in a base");
+    }
+}
+
+void DrawHudLine(int screen)
+{
+    const ULONGLONG shown = GetTickCount64() - g_hudLineAt;
+    if (g_hudLine.empty())
+        return;
+    if (g_open || shown >= kHudLineMs || (screen != kScreenPlaying && screen != kScreenInventory)) {
+        g_hudLine.clear();
+        return;
+    }
+    HWND window = GameWindow();
+    RECT r{};
+    if (!window || !GetClientRect(window, &r) || r.right <= 0 || r.bottom <= 0)
+        return;
+    const float width = r.right * (std::max)(1920.0f / static_cast<float>(r.right), 1080.0f / static_cast<float>(r.bottom)); // in UI units, as DrawCompass
+    ui::DrawHudLine(g_hudLine.c_str(), width, shown > kHudLineMs - kHudLineFadeMs ? static_cast<float>(kHudLineMs - shown) / kHudLineFadeMs : 1.0f);
+}
+
 void Tick()
 {
     if (g_tracePending) {
@@ -2360,6 +2453,7 @@ void Tick()
         if(wasEnabled && !controls.enabled){
             if(g_open) CloseSearch(" (paused)");
             g_openPending=false;
+            g_hudLine.clear();
             EndSearch();
             skills::Clear();
             g_openPad.Set({});
@@ -2401,10 +2495,14 @@ void Tick()
     const PadState pad = ReadPad();
     const uint16_t padPressed = g_padNav.Update(pad.buttons, GetTickCount64());
     g_openPad.Set(g_keys.open);
+    const int screenNow = Screen();
+    const shortcut::Place place = g_open ? shortcut::Place{} : PlaceNow(screenNow);
+    DrawHudLine(screenNow);
     {
-        const int playing = Screen();
-        if (g_open || playing == kScreenPlaying || playing == kScreenInventory || skills::IsScreen(playing))
+        if (g_open || shortcut::Opens(place))
             g_padLiveUntil = GetTickCount64() + 250;
+        else if (OpenScreenOk(screenNow))
+            g_padLiveUntil = 0; // at once: the next X of LB+X is an attack
         g_padHiddenNow = g_open ? uint16_t(PadButtons(g_keys.up) | PadButtons(g_keys.down) | PadButtons(g_keys.close) | PadButtons(g_keys.exact) |
                                            (g_selected >= 0 ? PadButtons(g_keys.confirm) : 0))
                                 : uint16_t(0);
@@ -2418,8 +2516,10 @@ void Tick()
     const bool openFree = focused && NothingTyped();
     bool pressed = (down && !g_keyWasDown) || (arrived && openFree);
     g_keyWasDown = down;
-    if (!g_open && openFree && OpenScreenOk(Screen()))
-        g_openKeyLiveAt = GetTickCount64(); // the open key acts here: KeyHookProc keeps its press from the game
+    if (!g_open && openFree && shortcut::Opens(place))
+        g_openKeyLiveAt = GetTickCount64(); // the open key opens the search here: KeyHookProc keeps its press from the game
+    else if (!g_open && OpenScreenOk(screenNow))
+        g_openKeyLiveAt = 0;
     bool openNeedsFocus = true; // (the dev bridge's FindDialogTest opens without focus)
 #ifdef FIND_DEV
     g_dialogTest.screen = Screen();
@@ -2429,6 +2529,7 @@ void Tick()
         if (!g_open && (g_dialogTest.screen == kScreenPlaying || g_dialogTest.screen == kScreenInventory ||
                         skills::IsScreen(g_dialogTest.screen))) {
             g_openPending = true;
+            g_openByPad = false;
             openNeedsFocus = false;
         }
     }
@@ -2436,15 +2537,22 @@ void Tick()
     // Only while playing, in the inventory or on the Skills page: not while typing in chat (43),
     // renaming (47), a signpost (19) or any other screen, where Shift+F is just a capital F.
     if (pressed && !g_open) {
-        int screen = Screen();
-        if (!openFree)
+        const int screen = screenNow;
+        if (!openFree) {
             DevLog("hotkey: pressed while something is typed in, Find doesn't open");
-        else if (OpenScreenOk(screen))
+        } else if (OpenScreenOk(screen)) {
+            g_openByPad = !arrived && !KeysHeld(g_keys.open, held);
             g_openPending = true;
+        }
         else if (static bool seen[256]; screen >= 0 && screen < 256 && !seen[screen]) {
             seen[screen] = true;
             Log("hotkey: pressed on screen %d, where Find doesn't open", screen);
         }
+    }
+    // Block and attack in a fight: the press is spent, so it can't open the search once the fight is over and LB comes up.
+    if (g_openPending && !g_open && g_openByPad && shortcut::Fighting(place)) {
+        g_openPending = false;
+        SayNotOpened(shortcut::AnswerTo(place, true, g_fight.told));
     }
     // Open when the key comes up, so its letter has already gone to the game, not the field.
     // (OwnKeyDown: the key's physical state, typed in somewhere or not)
@@ -2456,6 +2564,11 @@ void Tick()
             Log("hotkey: released on screen %d%s, the search doesn't open", screen, focused ? "" : " without focus");
             return;
         }
+        if (const auto answer = shortcut::AnswerTo(place, g_openByPad, g_fight.told); answer != shortcut::Answer::Open) {
+            SayNotOpened(answer);
+            return;
+        }
+        g_hudLine.clear();
         g_openScreen = Screen();
         strings::Detect(); // the game's language (it can be changed in the game)
         if (static bool logged = false; !logged) {
@@ -3541,9 +3654,11 @@ int DialogTest(const char* cmd, char* out, int size)
     const bool haveArea = g_open && g_dialog && ui::DialogListArea(g_dialog, area);
     _snprintf_s(out, size, _TRUNCATE,
                 "{\"open\":%s,\"screen\":%d,\"typing\":%d,\"text\":\"%s\",\"suggestions\":%d,\"top\":%d,\"selected\":%d,\"hover\":%d,"
-                "\"listArea\":%s,\"area\":[%.1f,%.1f,%.1f,%.1f]}",
+                "\"listArea\":%s,\"area\":[%.1f,%.1f,%.1f,%.1f],\"inBase\":%s,\"fight\":%s,\"actorStates\":\"%llx\",\"hudLine\":\"%s\",\"keepsPad\":%s,\"keepsKey\":%s}",
                 g_open ? "true" : "false", g_dialogTest.screen, g_dialogTest.typing, safe.c_str(), static_cast<int>(g_suggested.size()), g_top,
-                g_selected, g_hover, haveArea ? "true" : "false", area[0], area[1], area[2], area[3]);
+                g_selected, g_hover, haveArea ? "true" : "false", area[0], area[1], area[2], area[3], InBase() ? "true" : "false",
+                g_fight.on ? "true" : "false", static_cast<unsigned long long>(enemies::LastStates()), g_hudLine.c_str(),
+                GetTickCount64() < g_padLiveUntil ? "true" : "false", OpenKeyLive() ? "true" : "false");
     return ok;
 }
 #endif
@@ -3552,6 +3667,8 @@ bool QueueSearch(const char* text)
 {
     if (!text || strlen(text) >= sizeof(g_request)) return false;
 #ifdef FIND_DEV
+    if (!strncmp(text,"@dev-fight ",11)) { g_devFight = atoi(text + 11); return true; }
+    if (!strncmp(text,"@dev-outside ",13)) { g_devOutside = atoi(text + 13) != 0; return true; }
     if (!strcmp(text,"@dev-profile-start")) { InterlockedExchange(&g_profileCommand,1); return true; }
     if (!strcmp(text,"@dev-profile-stop")) { InterlockedExchange(&g_profileCommand,2); return true; }
     if (!strcmp(text,"@dev-walls-glow")) { nativehighlight::SetThroughWalls(0); return true; }

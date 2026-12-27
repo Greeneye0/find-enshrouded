@@ -1,0 +1,3 @@
+On a controller, LB+X blocks and attacks in a fight instead of opening the search. Find stays closed until about 3 seconds after no enemy is after you anymore (reported by FrostdevFelup).
+Outside your bases the shortcut no longer opens an empty search box. A short message tells you to stand inside a base, and the game gets the keys and buttons.
+Pressing the shortcut during a fight in your base shows a short message too. From your backpack you can still search there, and the skill tree search still opens anywhere.
