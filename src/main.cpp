@@ -7,7 +7,7 @@
 #include "log.h"
 #include "ui.h"
 
-#define FIND_VERSION "1.2.27"
+#define FIND_VERSION "1.2.28"
 
 bool LoadProxyTargets();
 

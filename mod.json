@@ -2,7 +2,7 @@
     "id": "find",
     "kilnSharedFunctions": "engine",
     "name": "Find - Base Storage Search",
-    "version": "1.2.27",
+    "version": "1.2.28",
     "dll": "find.dll",
     "side": "client",
     "api": 1,

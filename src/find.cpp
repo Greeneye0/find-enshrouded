@@ -38,6 +38,7 @@
 #include <sstream>
 #include "projection_frame.h"
 #include <string>
+#include <utility>
 #include <vector>
 #include "config.h"
 #include "ecsnames.h"
@@ -47,6 +48,7 @@
 #include "inventory.h"
 #include "log.h"
 #include "layout_table.h"
+#include "list_rows.h"
 #include "match.h"
 #include "nativehighlight.h"
 #include "scan.h"
@@ -222,6 +224,7 @@ struct Entry {
     std::vector<uint32_t> crafters; // Item: NPCs and stations of the base that make it
     bool locked = false;            // Item: none of them can make it yet (recipe not unlocked)
     std::vector<uint32_t> placed;   // Item: where it stands in the base (a station, bed, torch...)
+    bool alsoStored = false;        // Item: the placed ones of an item that chests hold too, which has an entry of its own
     uint32_t kinds = 0; // Group: how many different items
     uint32_t made = 0, madeLocked = 0; // Group (effects): items only the base's crafters have, and of those not unlocked
     std::vector<uint32_t> items; // Group: those items
@@ -309,6 +312,7 @@ int g_compassSign = 1; // which way the compass strip runs (dev: "@dev-compass" 
 bool g_resumeField = false;   // Enter found nothing: give the field the keyboard back once Enter is up
 ULONGLONG g_clickAt = 0;       // the last click on a suggestion
 int g_hover = -1;              // the suggestion under the mouse
+list_rows::Drag g_drag;        // the scroll bar held with the mouse
 constexpr ULONGLONG kDoubleClickMs = 500;
 ULONGLONG g_tabAt = 0;        // the field turns Tab into a space; that space is dropped
 int wallMode=0;
@@ -840,7 +844,8 @@ void AddCrafters(Index& ix, std::map<uint32_t, size_t>& byItem)
 
 // What stands in the base lights up for its own name: searching "oven" finds the ovens placed
 // there, not only the Farmer who makes them. Each placed entity is matched to the item that
-// places its template.
+// places its template. An item that chests hold too gets a second entry for the placed ones: a spare
+// Small Magical Chest got lost among all the lit ones standing there (FrostdevFelup, 2026-12-26).
 constexpr int kMaxPlaced = 4096;
 void AddPlaced(Index& ix, std::map<uint32_t, size_t>& byItem)
 {
@@ -860,6 +865,7 @@ void AddPlaced(Index& ix, std::map<uint32_t, size_t>& byItem)
         }
         Log("placed: %zu items place something", byTemplate.size());
     }
+    std::map<uint32_t, size_t> standing; // item -> the entry of its placed ones
     std::vector<inv::Placed> placed(kMaxPlaced);
     int n = inv::FindPlaced(g_baseLo, g_baseHi, placed.data(), kMaxPlaced);
     int matched = 0;
@@ -868,15 +874,24 @@ void AddPlaced(Index& ix, std::map<uint32_t, size_t>& byItem)
         if (t == byTemplate.end())
             continue;
         uint32_t item = t->second;
-        auto it = byItem.find(item);
-        if (it == byItem.end()) {
-            std::string name = SearchName(item);
-            it = byItem.emplace(item, ix.entries.size()).first;
-            ix.entries.push_back({name, MatchText(item, name), Kind::Item, item, 0, {}});
-        }
         float p[3];
         if (!inv::Position(placed[i].entity, p))
             continue;
+        auto it = standing.find(item);
+        if (it == standing.end()) {
+            auto known = byItem.find(item); // stored, or something the base's crafters make
+            const bool stored = known != byItem.end() && !ix.entries[known->second].chests.empty();
+            if (known == byItem.end() || stored) {
+                std::string name = SearchName(item);
+                it = standing.emplace(item, ix.entries.size()).first;
+                ix.entries.push_back({name, MatchText(item, name), Kind::Item, item, 0, {}});
+                ix.entries.back().alsoStored = stored;
+                if (!stored)
+                    byItem.emplace(item, it->second);
+            } else {
+                it = standing.emplace(item, known->second).first;
+            }
+        }
         ix.positions[placed[i].entity] = {p[0], p[1], p[2]};
         ix.entries[it->second].placed.push_back(placed[i].entity);
         ++matched;
@@ -1613,7 +1628,7 @@ void AddByWords(const std::string& q, bool withDesc, Add&& add)
     std::vector<int> ranks;
     int best = -1;
     for (const Entry& e : g_index.entries) {
-        int r = e.kind == Kind::Group && e.group == GroupLevel ? -1 : match::WordsRank(e.lower, withDesc ? e.descLower : std::string(), words);
+        int r = e.alsoStored || (e.kind == Kind::Group && e.group == GroupLevel) ? -1 : match::WordsRank(e.lower, withDesc ? e.descLower : std::string(), words);
         ranks.push_back(r);
         if (r >= 0 && (best < 0 || r < best))
             best = r;
@@ -2030,10 +2045,13 @@ bool Search(const std::string& text, bool picked = false)
         locked += e.locked ? 1 : 0;
     };
     // A suggestion picked with Tab: just that item, chest or kind. Typed text: every name
-    // containing it ("stone" finds Stone and Rough Stone Block).
+    // containing it ("stone" finds Stone and Rough Stone Block). The placed ones of an item that chests hold too
+    // light up only when their own line is picked.
+    const bool wantPlaced = picked && g_selected >= 0 && g_selected < static_cast<int>(g_suggested.size()) &&
+                            g_index.entries[g_suggested[g_selected]].alsoStored;
     bool exact = false;
     for (const Entry& e : g_index.entries) {
-        if (picked && Lower(e.name) == q) { // a blueprint matches by the hammer, picked by its own name
+        if (picked && e.alsoStored == wantPlaced && Lower(e.name) == q) { // a blueprint matches by the hammer, picked by its own name
             add(e);
             exact = true;
         }
@@ -2042,14 +2060,14 @@ bool Search(const std::string& text, bool picked = false)
     // there are none, names containing it anywhere.
     if (!exact) {
         for (const Entry& e : g_index.entries) {
-            int r = Rank(e.lower, q);
+            int r = e.alsoStored ? -1 : Rank(e.lower, q);
             bool level = e.kind == Kind::Group && e.group == GroupLevel;
             if (r >= 0 && r <= (level ? 0 : 2)) // "level 5" is Level 5, not 50 to 59 as well
                 add(e);
         }
         if (chests.empty() && crafters.empty() && placed.empty())
             for (const Entry& e : g_index.entries)
-                if (e.lower.find(q) != std::string::npos && !(e.kind == Kind::Group && e.group == GroupLevel))
+                if (!e.alsoStored && e.lower.find(q) != std::string::npos && !(e.kind == Kind::Group && e.group == GroupLevel))
                     add(e);
         if (chests.empty() && crafters.empty() && placed.empty() && !g_exact)
             AddByWords(q, false, add);
@@ -2102,6 +2120,9 @@ struct DialogTestState {
     int screen = -1, typing = -1; // read in Tick: G is only set while the UI is being built
     std::string text;
     int clickLine = -1;
+    int step = 0; // "step <1 or -1>": Down or Up
+    bool mouse = false, button = false, buttonWas = false; // "mouse <x> <y> <0 or 1: button>", "mouse off"
+    float mouseX = 0, mouseY = 0;
 } g_dialogTest;
 #endif
 
@@ -2466,10 +2487,9 @@ void Tick()
         if (g_openedInventory) {
             OpenScreen(kScreenBehindSearch);
             LockCamera(true);
-            CatchWheel(true);
         }
-        if (g_index.skills)
-            CatchWheel(true); // the wheel scrolls the list, not the skill tree's zoom
+        CatchWheel(true); // the wheel scrolls the list, not the hotbar, the backpack or the skill tree's zoom
+        g_drag.held = false;
         ShowMessage();
         Log("search opened%s: %s (built in %.0f ms%s)", g_index.skills ? " on the Skills page" : "", g_index.ok ? "index ready" : g_index.why.c_str(),
             g_indexMs, !recipes::Loaded() ? "; recipes still being read" : knowledge::ScanPending() ? "; unlocked recipes being read again" : "");
@@ -2487,6 +2507,8 @@ void Tick()
     if (!g_open) {
         g_dialogTest.setText = g_dialogTest.enter = g_dialogTest.cancel = false;
         g_dialogTest.clickLine = -1;
+        g_dialogTest.step = 0;
+        g_dialogTest.mouse = g_dialogTest.button = g_dialogTest.buttonWas = false;
     }
 #endif
     if (!g_open)
@@ -2623,19 +2645,22 @@ void Tick()
         UpdateSuggestions();
         ShowMessage();
     }
+#ifdef FIND_DEV
+    if (const int step = std::exchange(g_dialogTest.step, 0))
+        (step < 0 ? up : downKey) = true;
+#endif
     if ((next || previous || up || downKey) && !g_suggested.empty()) {
-        int step = (up || previous) ? -1 : 1;
-        Select(g_selected < 0 ? (step > 0 ? 0 : -1) : g_selected + step);
+        Select(list_rows::Step(g_selected, g_top, kVisibleSuggestions, static_cast<int>(g_suggested.size()), (up || previous) ? -1 : 1));
         ShowMessage();
     }
-    // The wheel scrolls the list; the selection stays on its top line.
+    // The wheel scrolls the list and nothing else: what is typed and chosen stays (it chose the top line up to 1.2.27, which
+    // put that name in the field and lost the search: FrostdevFelup, 2026-12-26).
     int n = static_cast<int>(g_suggested.size());
     if (int wheel = g_wheel.exchange(0); wheel && n > kVisibleSuggestions && g_notice.empty()) {
         int steps = -wheel / WHEEL_DELTA;
         if (steps == 0)
             steps = wheel > 0 ? -1 : 1;
         g_top = std::clamp(g_top + steps, 0, n - kVisibleSuggestions);
-        Select(g_top);
         ShowMessage();
     }
     // The mouse: the line under it is marked; a click on it finds it. It acts when the button comes back up: acting on the press
@@ -2648,10 +2673,39 @@ void Tick()
         ToggleExact(false);
         click = false;
     }
+    // The scroll bar: a press takes it, the list follows the mouse until the button is up.
+    bool haveMouse = ui::CursorInUi(mx, my), barHeld = own(VK_LBUTTON);
+#ifdef FIND_DEV
+    if (g_dialogTest.mouse) { // a test mouse: no focus, no real one
+        haveMouse = true;
+        mx = g_dialogTest.mouseX;
+        my = g_dialogTest.mouseY;
+        click = g_dialogTest.button && !g_dialogTest.buttonWas;
+        release = !g_dialogTest.button && g_dialogTest.buttonWas;
+        barHeld = g_dialogTest.buttonWas = g_dialogTest.button;
+    }
+#endif
+    list_rows::Bar bar;
+    const bool haveBar = haveMouse && g_notice.empty() && ui::DialogScrollBar(g_dialog, bar);
+    const bool onBar = haveBar && list_rows::OnBar(bar, mx, my);
+    if (click && onBar) {
+        g_drag.Take(bar, my);
+        click = false;
+    }
+    if (g_drag.held && (!barHeld || !haveMouse || n <= kVisibleSuggestions)) {
+        g_drag.held = release = false;
+        ui::ResumeDialogField(); // the press took the keyboard from the field: typing goes on
+    }
+    if (g_drag.held)
+        if (const int top = g_drag.First(my, kVisibleSuggestions, n); top != g_top) {
+            g_top = top;
+            ShowMessage();
+        }
+    ui::SetDialogScrollHot(g_dialog, g_drag.held || onBar);
     int shown = (std::min)(n - g_top, kVisibleSuggestions);
     int under = -1;
-    if (shown > 0 && g_notice.empty() && ui::CursorInUi(mx, my)) {
-        int line = ui::DialogLineAt(g_dialog, shown, mx, my);
+    if (shown > 0 && g_notice.empty() && haveMouse && !g_drag.held) {
+        int line = ui::DialogRowAt(g_dialog, shown, mx, my);
         under = line >= 0 ? g_top + line : -1;
     }
 #ifdef FIND_DEV
@@ -2660,7 +2714,7 @@ void Tick()
         float area[4];
         if (shown > 0 && g_notice.empty() && ui::DialogListArea(g_dialog, area))
             for (float y = area[1]; y < area[1] + area[3]; y += 1.0f)
-                if (ui::DialogLineAt(g_dialog, shown, area[0] + area[2] / 2, y) == g_dialogTest.clickLine - g_top) {
+                if (ui::DialogRowAt(g_dialog, shown, area[0] + area[2] / 2, y) == g_dialogTest.clickLine - g_top) {
                     under = g_dialogTest.clickLine;
                     click = true;
                     g_dialogTestClicked = under; // a test click has no button to let go of
@@ -3461,6 +3515,15 @@ int DialogTest(const char* cmd, char* out, int size)
         g_dialogTest.setText = true;
     } else if (!strncmp(cmd, "click ", 6)) {
         g_dialogTest.clickLine = atoi(cmd + 6);
+    } else if (!strncmp(cmd, "step ", 5)) {
+        g_dialogTest.step = atoi(cmd + 5);
+    } else if (!strncmp(cmd, "wheel ", 6)) {
+        g_wheel += atoi(cmd + 6) * WHEEL_DELTA;
+    } else if (!strcmp(cmd, "mouse off")) {
+        g_dialogTest.mouse = g_dialogTest.button = g_dialogTest.buttonWas = false;
+    } else if (int button = 0; sscanf_s(cmd, "mouse %f %f %d", &g_dialogTest.mouseX, &g_dialogTest.mouseY, &button) == 3) {
+        g_dialogTest.button = button != 0;
+        g_dialogTest.mouse = true;
     } else if (!strcmp(cmd, "enter")) {
         g_dialogTest.enter = true;
     } else if (!strcmp(cmd, "cancel")) {

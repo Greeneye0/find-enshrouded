@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 #include "../../common/input_binds.h"
+#include "list_rows.h"
 
 // The game's immediate-mode UI (build 1269579), as far as Find needs it.
 namespace ui {
@@ -114,12 +115,18 @@ void SetDialogTips(Dialog* d, const std::vector<DialogTip>& tips);
 // The area between the field and the buttons where the lines are shown, in UI units
 // {x, y, w, h}, as laid out in the last frame. False until known.
 bool DialogListArea(Dialog* d, float out[4]);
-// Which of the shown lines (0-based) the UI point is on, or -1.
+// Which of the shown lines (0-based) the UI point is on, or -1. A line that wrapped has a taller row.
+int DialogRowAt(Dialog* d, int shown, float x, float y);
+// The same with the list split evenly: The Worst Map Mod's (ui.cpp).
 int DialogLineAt(Dialog* d, int shown, float x, float y);
 // The row {x, y, w, h} of one shown line inside the list area.
 bool LineRow(const float area[4], int shown, int line, float out[4]);
 // Shows a scroll bar beside the lines: total entries, the first shown, how many are shown.
 void SetDialogScroll(Dialog* d, int first, int visible, int total);
+// Where that bar is, in UI units. False when there is none.
+bool DialogScrollBar(Dialog* d, list_rows::Bar& out);
+// The bar is under the mouse or held: drawn wider and brighter.
+void SetDialogScrollHot(Dialog* d, bool hot);
 // Bars behind the lines: the selected one (gold) and the one under the mouse. Line numbers
 // count the shown lines from 0; -1: none.
 void SetDialogHighlights(Dialog* d, int selectedLine, int hoverLine, int shownLines);

@@ -1,4 +1,4 @@
-FIND - BASE STORAGE SEARCH  -  Enshrouded mod, version 1.2.27
+FIND - BASE STORAGE SEARCH  -  Enshrouded mod, version 1.2.28
 =============================================================
 
 Press Shift+F in your base, type what you are looking for, and the chests that hold it
@@ -37,7 +37,11 @@ USE
 - Type an item, a chest name, or a kind of item. Suggestions appear as you type, with how
   many there are and in how many chests:  Granite Block - 996 in 1 chest
 - Tab / Shift+Tab (or Down / Up) go through the suggestions and Enter finds, or click one
-  with the mouse to find it at once. The mouse wheel scrolls a long list; Esc cancels.
+  with the mouse to find it at once. The mouse wheel or the scroll bar moves through a long
+  list without changing what you typed; Esc cancels.
+- Things you placed (stations, beds, torches, chests) are found by name too. When your chests
+  also hold some, the search lights those chests, and a line of its own, "placed here", lights
+  the ones that stand in your base.
 - Exact match (Ctrl+E, or Y on a controller), a checkbox in the search box: off, a search
   of several words also lists names with only some of the words, lower down ("ring mana"
   lists the Mana rings first, then other rings); on, only names that hold the whole text.
@@ -139,6 +143,23 @@ GOOD TO KNOW
 
 CHANGES
 -------
+1.2.28
+- The highlight and your clicks follow each row's real height, so results that wrap onto a
+  second line are marked and picked correctly (reported by FrostdevFelup).
+- The mouse wheel only scrolls the list, and you can drag the scroll bar. What you typed
+  and picked stays as it is (suggested by FrostdevFelup).
+- Searching for something you both store and have placed, such as a Small Magic Chest,
+  lights only the chests holding it. The placed ones get their own line, "placed here"
+  (reported by FrostdevFelup).
+- The mouse wheel also scrolls the list when you open the search from your backpack.
+- Fixed: a possible crash after opening the menus of several Greeneye mods.
+- Kiln: the Duration slider ends at 600 seconds, so a short time is easier to set. You can
+  still type a higher number, up to 3600.
+- Kiln: a setting you change in the launcher now reaches the game (thanks to a report by
+  JoteRuso), and Find no longer adds a button to the pause menu (thanks to a report by
+  Pickstar).
+- Kiln no longer lists Shift+F as a clash between Find and The Worst Map Mod.
+
 1.2.27
 - Fixed: in some sessions Find searched only the first 8 slots of each chest and skipped
   many ordinary chests, so items you had weren't found. It depended on where your base is

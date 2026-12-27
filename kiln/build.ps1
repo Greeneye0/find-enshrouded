@@ -8,5 +8,7 @@ $manifest=Get-Content "$PSScriptRoot/kiln.mod.json" -Raw | ConvertFrom-Json
 $out=(New-Item -ItemType Directory -Force "$PSScriptRoot/../build/kiln-controls").FullName
 dotnet $compiler /nologo /nostdlib /target:library /nullable:enable /optimize /deterministic @refs "/out:$out/$($manifest.entryAssembly)" "$PSScriptRoot/Companion.cs"
 if($LASTEXITCODE){throw "Kiln companion failed to compile"}
-Copy-Item "$PSScriptRoot/kiln.mod.json","$PSScriptRoot/mod-icon.png" -Destination $out
+$manifest.version=(Get-Content "$PSScriptRoot/../mod.json" -Raw | ConvertFrom-Json).version
+$manifest | ConvertTo-Json -Depth 12 | Set-Content "$out/kiln.mod.json" -Encoding utf8
+Copy-Item "$PSScriptRoot/mod-icon.png" -Destination $out
 Copy-Item "$PSScriptRoot/previews" -Destination $out -Recurse -Force

@@ -52,6 +52,7 @@
 #include "layout_table.h"
 #include "projection_frame.h"
 #include "minimap_layer.h"
+#include "list_rows.h"
 
 namespace ui {
 namespace {
@@ -94,6 +95,7 @@ Dialog* g_drawing = nullptr; // the Find dialog while it draws
 EndWidgetFn g_originalEnd = nullptr;
 BeginLabelFn g_beginLabel = nullptr;
 EndLabelFn g_endLabel = nullptr;
+BeginLabelFn g_originalLineLabel = nullptr; // the dialog's own calls to BeginLabel, redirected (HookLines)
 void* g_afterButtons = nullptr; // return address of the dialog's "end the button row" call
 size_t kAssetSmallText = 0;
 size_t kAssetBoxInnerGlow = 0;
@@ -213,6 +215,41 @@ uint8_t* FieldStateHookBody(void* field, uint64_t id, uint32_t create)
         }
     }
     return state;
+}
+
+// Where the game laid out each of the dialog's lines, noted as it draws them.
+list_rows::Rect g_lineRects[list_rows::kMax] = {};
+int g_lineCount = 0;
+void NoteLine(Dialog* d, const uint8_t* label, const Text* text);
+
+void LineLabelHook(uint8_t* label, const Text* text, const uint8_t* style, uint8_t flag)
+{
+    hot::Lease lease;
+    g_originalLineLabel(label, text, style, flag);
+    if (lease && g_drawing && text)
+        NoteLine(g_drawing, label, text);
+}
+
+// The dialog draws its title, the empty field's hint and each line as a label: its own calls are redirected, no others.
+// Without this the rows are split evenly, as they were up to 1.2.27.
+void HookLines(const uint8_t* beginLabel)
+{
+    auto* dialog = reinterpret_cast<uint8_t*>(g_dialog);
+    std::vector<uint8_t> code(0x2000); // the dialog is 0xfc0 bytes long (2026-11-04)
+    hot::Read(dialog, code.data(), code.size());
+    int calls = 0, redirected = 0;
+    for (size_t i = 0; i + 5 <= code.size(); ++i) {
+        int32_t d;
+        memcpy(&d, &code[i + 1], 4);
+        if (code[i] != 0xE8 || dialog + i + 5 + d != beginLabel || FunctionStart(dialog + i) != dialog)
+            continue;
+        ++calls;
+        void* previous = RedirectCall(dialog + i, reinterpret_cast<void*>(&LineLabelHook));
+        if (previous && !g_originalLineLabel)
+            g_originalLineLabel = reinterpret_cast<BeginLabelFn>(previous);
+        redirected += previous != nullptr;
+    }
+    Log("dialog: %d of the dialog's %d labels redirected%s", redirected, calls, redirected ? "" : "; rows with a wrapped line are not followed");
 }
 
 void DrawHint(Dialog* d);
@@ -735,6 +772,8 @@ bool Init()
         Log("signatures: label %p/%p, button row %p - no hint line under the buttons",
             reinterpret_cast<void*>(g_beginLabel), reinterpret_cast<void*>(g_endLabel), rowEnd);
     }
+    if (g_beginLabel)
+        HookLines(F.beginLabel);
     // Optional: without these Tab still selects, but cannot fill in the field.
     auto* fieldState = F.tabFill ? F.fieldState : nullptr;
     g_setEditText = reinterpret_cast<SetEditTextFn>(F.setEditText);
@@ -955,6 +994,7 @@ struct Dialog {
     std::string checkLabel;
     greeneye::input::Binding checkBinding{};
     float checkRect[4] = {}; // where it was drawn, for clicks
+    bool scrollHot = false;  // the scroll bar is under the mouse or held
 };
 
 namespace {
@@ -1358,9 +1398,30 @@ void SetDialogScroll(Dialog* d, int first, int visible, int total)
 }
 
 namespace {
-// A scroll bar right of the list when it holds more than it shows: a dim track and a gold thumb
-// (FbUiPrimitives roundedBoxSmall), drawn with the button row's widget (images take absolute
-// rects and are not clipped to their widget).
+void NoteLine(Dialog* d, const uint8_t* label, const Text* text)
+{
+    const uint64_t shown = *reinterpret_cast<const uint64_t*>(d->desc + 0xd8);
+    for (int i = 0; i < list_rows::kMax && i < static_cast<int>(shown); ++i)
+        if (text->utf8 == d->lines[i].utf8) {
+            float rect[4] = {};
+            CopyRect(label, rect);
+            g_lineRects[i] = {rect[0], rect[1], rect[2], rect[3]};
+            g_lineCount = i + 1; // they come in order: the last one leaves the count
+            return;
+        }
+}
+
+// The row of one shown line: where the game put it, else (not known) the list split evenly.
+bool DialogRow(const float area[4], int shown, int line, float out[4])
+{
+    list_rows::Rect rows[list_rows::kMax];
+    if (line >= 0 && line < shown && g_lineCount == shown && list_rows::Rows(g_lineRects, shown, area[0], area[2], rows)) {
+        memcpy(out, &rows[line], sizeof(rows[line]));
+        return true;
+    }
+    return LineRow(area, shown, line, out);
+}
+
 // Bars behind the selected line (gold) and the line under the mouse (faint), over the width
 // of the lines (the area between field and buttons, split evenly between the shown lines).
 // Nine-slice boxes take their transparency from the colour's alpha byte (0xAABBGGRR); the float
@@ -1375,9 +1436,10 @@ void DrawLineBar(void* widget, const float area[4], int shown, int line, uint32_
 {
     uint8_t* assets = Assets();
     float row[4];
-    if (line < 0 || line >= shown || !assets || !LineRow(area, shown, line, row))
+    if (line < 0 || line >= shown || !assets || !DialogRow(area, shown, line, row))
         return;
-    float bar[4] = {row[0] + 20.0f, row[1] + 2.0f, row[2] - 40.0f, row[3] - 4.0f};
+    // A little wider than the row: a line is as long as the row before it wraps, and stuck out of a narrower bar.
+    float bar[4] = {row[0] - 4.0f, row[1] + 2.0f, row[2] + 8.0f, row[3] - 4.0f};
     float b = (std::min)(bar[3] / 2, 12.0f);
     float borders[4] = {b, b, b, b};
     g_nineSlice(widget, bar, assets + kAssetRoundedBox, borders, BoxColour(colour, alpha));
@@ -1400,24 +1462,23 @@ void DrawHighlights(Dialog* d, void* widget)
     }
 }
 
+// A scroll bar right of the list when it holds more than it shows: a dim track and a gold thumb
+// (FbUiPrimitives roundedBoxSmall), drawn with the button row's widget (images take absolute
+// rects and are not clipped to their widget).
 void DrawScroll(Dialog* d, void* widget)
 {
     uint8_t* assets = Assets();
-    float area[4];
-    if (!assets || !g_nineSlice || d->scrollTotal <= d->scrollVisible || d->scrollVisible <= 0 ||
-        !DialogListArea(d, area))
+    list_rows::Bar bar;
+    if (!assets || !g_nineSlice || !DialogScrollBar(d, bar))
         return;
-    float w = 6.0f, x = area[0] + area[2] + 14.0f, y = area[1] + 6.0f, h = area[3] - 12.0f;
-    if (h < 20.0f)
-        return;
-    float track[4] = {x, y, w, h};
-    float borders[4] = {w / 2, w / 2, w / 2, w / 2};
-    float thumbH = (std::max)(h * d->scrollVisible / d->scrollTotal, 2 * w);
-    float thumbY = y + (h - thumbH) * d->scrollFirst / (std::max)(1, d->scrollTotal - d->scrollVisible);
-    float thumb[4] = {x, thumbY, w, thumbH};
+    const float wider = d->scrollHot ? 3.0f : 0.0f; // it can be taken: a little wider and brighter under the mouse
+    const float b = bar.track.w / 2 + wider;
+    float track[4] = {bar.track.x - wider, bar.track.y, bar.track.w + 2 * wider, bar.track.h};
+    float thumb[4] = {bar.thumb.x - wider, bar.thumb.y, bar.thumb.w + 2 * wider, bar.thumb.h};
+    float borders[4] = {b, b, b, b};
     __try {
-        g_nineSlice(widget, track, assets + kAssetRoundedBox, borders, BoxColour(0xffffffu, 0.15f));
-        g_nineSlice(widget, thumb, assets + kAssetRoundedBox, borders, BoxColour(0x3cc8ffu, 0.85f));
+        g_nineSlice(widget, track, assets + kAssetRoundedBox, borders, BoxColour(0xffffffu, d->scrollHot ? 0.25f : 0.15f));
+        g_nineSlice(widget, thumb, assets + kAssetRoundedBox, borders, BoxColour(0x3cc8ffu, d->scrollHot ? 1.0f : 0.85f));
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         d->scrollTotal = 0;
     }
@@ -1446,7 +1507,9 @@ bool LineRow(const float area[4], int shown, int line, float out[4])
     return true;
 }
 
-int DialogLineAt(Dialog* d, int shown, float x, float y)
+// The Worst Map Mod finds this one by its compiled bytes (up to 1.5.0 at least): leave it, LineRow and DialogListArea as they
+// are and out of line. Its own rows are always one line high. Find asks DialogRowAt.
+__declspec(noinline) int DialogLineAt(Dialog* d, int shown, float x, float y)
 {
     float area[4], row[4];
     if (!DialogListArea(d, area) || x < area[0] || x >= area[0] + area[2])
@@ -1455,6 +1518,30 @@ int DialogLineAt(Dialog* d, int shown, float x, float y)
         if (LineRow(area, shown, i, row) && y >= row[1] && y < row[1] + row[3])
             return i;
     return -1;
+}
+
+int DialogRowAt(Dialog* d, int shown, float x, float y)
+{
+    float area[4], row[4];
+    if (g_lineCount != shown || !DialogListArea(d, area))
+        return DialogLineAt(d, shown, x, y);
+    if (x < area[0] || x >= area[0] + area[2])
+        return -1;
+    for (int i = 0; i < shown; ++i)
+        if (DialogRow(area, shown, i, row) && y >= row[1] && y < row[1] + row[3])
+            return i;
+    return -1;
+}
+
+bool DialogScrollBar(Dialog* d, list_rows::Bar& out)
+{
+    float area[4];
+    return DialogListArea(d, area) && list_rows::BarOf(area, d->scrollFirst, d->scrollVisible, d->scrollTotal, out);
+}
+
+void SetDialogScrollHot(Dialog* d, bool hot)
+{
+    d->scrollHot = hot;
 }
 
 bool DialogListArea(Dialog*, float out[4])

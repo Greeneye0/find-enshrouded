@@ -17,7 +17,7 @@
 Stand in your base and press [b]Shift+F[/b]. A search box opens, drawn with the game's own dialog, so it looks like part of Enshrouded. Type what you are looking for:
 [list]
 [*][b]Suggestions as you type[/b], each with how many you have and in how many chests: [i]Granite Block — 996 in 1 chest[/i].[/*]
-[*][b]Pick with Tab or the arrow keys and press Enter, or click a line[/b] to find it at once. The mouse wheel scrolls long lists.[/*]
+[*][b]Pick with Tab or the arrow keys and press Enter, or click a line[/b] to find it at once. The mouse wheel or the scroll bar moves through long lists.[/*]
 [*][b]Exact match[/b] (Ctrl+E, or Y on a controller): a checkbox in the search box. Off, a search of several words also lists names with only some of the words, lower down; on, only names that hold your whole text.[/*]
 [*][b]The matching chests pulse[/b] with the game's own highlight, so you can walk straight to them, and gold stars on the compass show which way they are. With [url=https://www.nexusmods.com/enshrouded/mods/220]The Worst Map Mod[/url] they show on the World Map and the minimap too.[/*]
 [*][b]Open one and the items you searched for glow gold[/b] for a few seconds, every matching slot, so you see them at once in a full chest. The same in a crafting menu: open the lit Kitchen and the dish you searched for glows in its recipe list.[/*]
@@ -41,7 +41,7 @@ Open the Skills page and press [b]Shift+F[/b] (LB+X on a controller) to search t
 [*][b]Items[/b], by the name the game shows. Partial words work: [i]stone[/i] finds Stone and Rough Stone Block.[/*]
 [*][b]Kinds of items[/b]: categories ([i]Consumables[/i], [i]Ammunition[/i]...), rarities ([i]Uncommon[/i] to [i]Legendary[/i]), item types ([i]One-Handed Axe[/i]...) and perks ([i]Backstab Damage[/i]...). They are labelled in the list, like [i]Perk: Backstab Damage — 12 items in 3 chests[/i].[/*]
 [*][b]Who can make it[/b]: the NPCs and crafting stations of your base that can make the item light up too, so [i]bandage[/i] lights your Hunter. Items no chest holds are suggested as [i]can be made here[/i], or [i]made here, not unlocked yet[/i] when you haven't unlocked the recipe.[/*]
-[*][b]What stands in your base[/b]: stations, beds, torches and other things you placed light up for their own name, so [i]oven[/i] lights your ovens. Items no chest holds are suggested as [i]placed here[/i].[/*]
+[*][b]What stands in your base[/b]: stations, beds, torches and other things you placed light up for their own name, so [i]oven[/i] lights your ovens. They are listed as [i]placed here[/i]. When chests also hold some, those chests get a line of their own, so looking for a spare Small Magic Chest doesn't light every one you placed.[/*]
 [*][b]Item levels[/b]: [i]level 55[/i] finds items that are level 55 now or once fully upgraded.[/*]
 [*][b]Effects[/b]: what a food or potion gives, such as [i]oxygen[/i] for the foods with Maximum Oxygen, or [i]stamina[/i]. Listed as [i]Effect: Maximum Oxygen[/i].[/*]
 [*][b]Chest names you gave yourself[/b] with Rename. (The game's own "Storage Chest" titles are not searched, as every unnamed chest would match.)[/*]
@@ -141,12 +141,23 @@ They all run on the Greeneye Loader, so they install side by side.
 
 The last 10 versions, newest first.
 
+[b]1.2.28[/b]
+[list]
+[*]The highlight and your clicks follow each row's real height, so results that wrap onto a second line are marked and picked correctly (reported by FrostdevFelup).[/*]
+[*]The mouse wheel only scrolls the list, and you can drag the scroll bar. What you typed and picked stays as it is (suggested by FrostdevFelup).[/*]
+[*]Searching for something you both store and have placed, such as a Small Magic Chest, lights only the chests holding it. The placed ones get their own line, "placed here" (reported by FrostdevFelup).[/*]
+[*]The mouse wheel also scrolls the list when you open the search from your backpack.[/*]
+[*]Fixed: a possible crash after opening the menus of several Greeneye mods.[/*]
+[*]Kiln: the Duration slider ends at 600 seconds, so a short time is easier to set. You can still type a higher number, up to 3600.[/*]
+[*]Kiln: a setting you change in the launcher now reaches the game (thanks to a report by JoteRuso), and Find no longer adds a button to the pause menu (thanks to a report by Pickstar).[/*]
+[*]Kiln no longer lists Shift+F as a clash between Find and The Worst Map Mod.[/*]
+[/list]
+
 [b]1.2.27[/b]
 [list]
 [*]Fixed: in some sessions Find searched only the first 8 slots of each chest and skipped many ordinary chests, so items you had weren't found. It depended on where your base is on the map (reported by Indiscriminate).[/*]
 [*]Ordinary storage chests count as chests again. Since the December 1 game update Find had treated them as crafting stations.[/*]
 [/list]
-
 [b]1.2.26[/b]
 [list]
 [*]Kiln no longer warns about a clash when this mod and another Greeneye mod change the same game function: the Greeneye loader runs both. Needs Kiln 0.2.0-dev.33.15 or newer.[/*]
@@ -194,16 +205,6 @@ Reported bug fixed:
 [b]1.2.19[/b]
 [list]
 [*]New debug setting for frame rate drops while things glow: add the line [b]debug_deposit_glow = 1[/b] to [i]find.ini[/i] and Find lights chests, NPCs and stations exactly the way Quick Deposit lights its chests, in gold: no 3D copies, an outline on the HUD through walls. If the game runs smoothly with it, please tell us (added for HadToRegister's report).[/*]
-[/list]
-
-[b]1.2.18[/b]
-[list]
-[*]Skill search works however you open the Skills page: with H, or from the Skills tab of the Character, Backpack, Journal, World or any other menu page.[/*]
-[*]Game updates: Find now reads where the game keeps item, recipe and menu data from the game itself when it starts, so an update that moves them no longer breaks Find.[/*]
-[*]Recipes that make more than one item had their extra items read wrongly.[/*]
-[/list]Reported bugs fixed:
-[list]
-[*]Shift+F did nothing on the Skills page opened from the menu's tabs (reported by Naft).[/*]
 [/list]
 
 [line]

@@ -1,0 +1,8 @@
+The highlight and your clicks follow each row's real height, so results that wrap onto a second line are marked and picked correctly (reported by FrostdevFelup).
+The mouse wheel only scrolls the list, and you can drag the scroll bar. What you typed and picked stays as it is (suggested by FrostdevFelup).
+Searching for something you both store and have placed, such as a Small Magic Chest, lights only the chests holding it. The placed ones get their own line, "placed here" (reported by FrostdevFelup).
+The mouse wheel also scrolls the list when you open the search from your backpack.
+Fixed: a possible crash after opening the menus of several Greeneye mods.
+Kiln: the Duration slider ends at 600 seconds, so a short time is easier to set. You can still type a higher number, up to 3600.
+Kiln: a setting you change in the launcher now reaches the game (thanks to a report by JoteRuso), and Find no longer adds a button to the pause menu (thanks to a report by Pickstar).
+Kiln no longer lists Shift+F as a clash between Find and The Worst Map Mod.
