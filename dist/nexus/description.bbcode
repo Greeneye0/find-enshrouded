@@ -29,7 +29,7 @@ Stand in your base and press [b]Shift+F[/b]. A search box opens, drawn with the 
 
 [size=4][b]The skill tree too[/b][/size]
 
-Open the Skills page and press [b]Shift+F[/b] (LB+X on a controller) to search the skill tree instead. Type part of a skill's name or of what it does, in your game's language: [i]heal[/i] finds every skill that heals. Categories such as [i]Guardian[/i] are listed too. The skills you find pulse gold, and a single match brings the view to it.
+Open the Skills page and press [b]Shift+F[/b] (LB+X on a controller) to search the skill tree instead. Type part of a skill's name or of what it does, in your game's language: [i]heal[/i] finds every skill that heals. Categories such as [i]Guardian[/i] are listed too. The skills you find pulse gold, and a single match brings the view to it. Skills that other mods add to the game's tree, such as those of [url=https://www.nexusmods.com/enshrouded/mods/542]Flameborn Skills[/url], are found too.
 
 [line]
 
@@ -141,6 +141,11 @@ They all run on the Greeneye Loader, so they install side by side.
 
 The last 10 versions, newest first.
 
+[b]1.2.30[/b]
+[list]
+[*]The skill tree search finds skills that other mods add to the game's tree, such as the 67 from Flameborn Skills. Before, with that many extra skills, it found almost nothing, not even the game's own skills.[/*]
+[/list]
+
 [b]1.2.29[/b]
 [list]
 [*]On a controller, LB+X blocks and attacks in a fight instead of opening the search. Find stays closed until about 3 seconds after no enemy is after you anymore (reported by FrostdevFelup).[/*]
@@ -202,11 +207,6 @@ Reported bug fixed:
 [*]The frame rate dropped while anything glowed (59 to about 25 fps on one PC): for the compass stars Find looked up the game's window among all open windows several times a frame. It now remembers it (reported by HadToRegister, whose test runs found it).[/*]
 [/list][list]
 [*]Comes with Greeneye Loader 1.2.4, which can also run on Linux (Steam Deck, Proton) as [i]dinput8.dll[/i]: see [i]greeneye\linux\LINUX.txt[/i] in the download. Nothing changes on Windows.[/*]
-[/list]
-
-[b]1.2.20[/b]
-[list]
-[*]New debug setting for frame rate drops while things glow: add the line [b]debug_fps_test = 1[/b] to [i]find.ini[/i]. After a search Find keeps the glow on for about two minutes, switches its parts off one at a time and writes the frame rate of each to [i]find.log[/i].[/*]
 [/list]
 
 [line]

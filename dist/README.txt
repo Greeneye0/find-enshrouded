@@ -1,4 +1,4 @@
-FIND - BASE STORAGE SEARCH  -  Enshrouded mod, version 1.2.29
+FIND - BASE STORAGE SEARCH  -  Enshrouded mod, version 1.2.30
 =============================================================
 
 Press Shift+F in your base, type what you are looking for, and the chests that hold it
@@ -72,7 +72,8 @@ On the Skills page, Shift+F (LB+X on a controller) searches the skill tree inste
 chests. Type part of a skill's name or of what it does, in the game's language; categories
 such as Guardian are listed too. The skills found pulse gold for 5 seconds, and a single
 match brings the view to it. Esc closes only the search. It works however you open the Skills page (H, or the Skills
-tab of any menu page), and on the Reskill page.
+tab of any menu page), and on the Reskill page. Skills that other mods add to the game's
+tree are found too.
 
 
 WHAT YOU CAN SEARCH FOR
@@ -144,6 +145,11 @@ GOOD TO KNOW
 
 CHANGES
 -------
+1.2.30
+- The skill tree search finds skills that other mods add to the game's tree, such as the
+  67 from Flameborn Skills. Before, with that many extra skills, it found almost nothing,
+  not even the game's own skills.
+
 1.2.29
 - On a controller, LB+X blocks and attacks in a fight instead of opening the search. Find
   stays closed until about 3 seconds after no enemy is after you anymore (reported by

@@ -1,0 +1,1381 @@
+{
+ "format": 1,
+ "comment": "Find's test pack: 72 skills, so the game's tree passes the Skills page's 256 nodes (skill_nodes.h). Copy the folder to <game>/kiln/mods for a test, take it out after.",
+ "gameTree": {
+  "nodes": [
+   {
+    "guid": "5eb527a9-0d2e-54e9-a1e3-82bcdd6a331d",
+    "name": "findskilltest_00",
+    "like": "0xcfa5985b",
+    "position": [
+     6400,
+     4100
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Rat King",
+      "description": "Melee, bow and throwable hits have a %k chance to summon a Rat that fights for you."
+     }
+    },
+    "entry": true,
+    "maxLevel": 3,
+    "tooltipValues": [
+     {
+      "perLevel": 0.05,
+      "format": "percent"
+     }
+    ]
+   },
+   {
+    "guid": "a8262ae7-224d-58e0-b015-86c3a266d380",
+    "name": "findskilltest_01",
+    "like": "0xcfa5985b",
+    "position": [
+     6541,
+     4314
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "But what about second 'last meal'?",
+      "description": "Food buffs last their full duration again."
+     }
+    },
+    "from": [
+     "findskilltest_00"
+    ]
+   },
+   {
+    "guid": "61cb0ba2-ff40-533d-a5fe-b43b607d23df",
+    "name": "findskilltest_02",
+    "like": "0xcfa5985b",
+    "position": [
+     6365,
+     4499
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Übergröße Łuk 技能",
+      "description": "Unicode in the name."
+     }
+    },
+    "from": [
+     "findskilltest_01"
+    ]
+   },
+   {
+    "guid": "9f3d5495-8d27-51e6-833c-a3faecb09f90",
+    "name": "findskilltest_03",
+    "like": "0xcfa5985b",
+    "position": [
+     6467,
+     4734
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Rat King",
+      "description": "A second skill of the same name."
+     }
+    },
+    "from": [
+     "findskilltest_02"
+    ]
+   },
+   {
+    "guid": "97110f54-1f8f-5111-b87c-3b11eb9ccf29",
+    "name": "findskilltest_04",
+    "like": "0xcfa5985b",
+    "position": [
+     6261,
+     4887
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 04",
+      "description": "Test skill number 4: quokka04."
+     }
+    },
+    "from": [
+     "findskilltest_03"
+    ]
+   },
+   {
+    "guid": "bcca4ff4-c7ad-5026-bb63-4e20e03ad1e5",
+    "name": "findskilltest_05",
+    "like": "0xcfa5985b",
+    "position": [
+     6320,
+     5135
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 05",
+      "description": "Test skill number 5: quokka05."
+     }
+    },
+    "from": [
+     "findskilltest_04"
+    ]
+   },
+   {
+    "guid": "54393df4-049c-5623-9139-276f6ab497a4",
+    "name": "findskilltest_06",
+    "like": "0xcfa5985b",
+    "position": [
+     6092,
+     5250
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 06",
+      "description": "Test skill number 6: quokka06."
+     }
+    },
+    "from": [
+     "findskilltest_05"
+    ]
+   },
+   {
+    "guid": "75e56c8f-f6c0-598a-88c0-d7b35f621f15",
+    "name": "findskilltest_07",
+    "like": "0xcfa5985b",
+    "position": [
+     6107,
+     5505
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 07",
+      "description": "Test skill number 7: quokka07."
+     }
+    },
+    "from": [
+     "findskilltest_06"
+    ]
+   },
+   {
+    "guid": "a6366140-676f-5594-a67a-ce9f125efa40",
+    "name": "findskilltest_08",
+    "like": "0xcfa5985b",
+    "position": [
+     5862,
+     5578
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 08",
+      "description": "Test skill number 8: quokka08."
+     }
+    },
+    "from": [
+     "findskilltest_07"
+    ]
+   },
+   {
+    "guid": "1ab3e57d-5f60-5a75-b80d-a83213db9dde",
+    "name": "findskilltest_09",
+    "like": "0xcfa5985b",
+    "position": [
+     5832,
+     5832
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 09",
+      "description": "Test skill number 9: quokka09."
+     }
+    },
+    "from": [
+     "findskilltest_08"
+    ]
+   },
+   {
+    "guid": "53bd55a4-ebcc-5256-9dd0-852d8c273246",
+    "name": "findskilltest_10",
+    "like": "0xcfa5985b",
+    "position": [
+     5578,
+     5862
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 10",
+      "description": "Test skill number 10: quokka10."
+     }
+    },
+    "from": [
+     "findskilltest_09"
+    ]
+   },
+   {
+    "guid": "f0bde9d1-ec10-5269-b683-b489357d16eb",
+    "name": "findskilltest_11",
+    "like": "0xcfa5985b",
+    "position": [
+     5505,
+     6107
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 11",
+      "description": "Test skill number 11: quokka11."
+     }
+    },
+    "from": [
+     "findskilltest_10"
+    ]
+   },
+   {
+    "guid": "f01780e6-eedb-5260-9d06-9ef65e839d47",
+    "name": "findskilltest_12",
+    "like": "0xcfa5985b",
+    "position": [
+     5250,
+     6092
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 12",
+      "description": "Test skill number 12: quokka12."
+     }
+    },
+    "from": [
+     "findskilltest_11"
+    ]
+   },
+   {
+    "guid": "91d467e2-084b-55c0-82a9-e34133dc4cd6",
+    "name": "findskilltest_13",
+    "like": "0xcfa5985b",
+    "position": [
+     5135,
+     6320
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 13",
+      "description": "Test skill number 13: quokka13."
+     }
+    },
+    "from": [
+     "findskilltest_12"
+    ]
+   },
+   {
+    "guid": "d6dd32b8-3e55-592a-9453-c51444232709",
+    "name": "findskilltest_14",
+    "like": "0xcfa5985b",
+    "position": [
+     4887,
+     6261
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 14",
+      "description": "Test skill number 14: quokka14."
+     }
+    },
+    "from": [
+     "findskilltest_13"
+    ]
+   },
+   {
+    "guid": "99a12570-e3a3-5419-95be-8cd40f8a08b8",
+    "name": "findskilltest_15",
+    "like": "0xcfa5985b",
+    "position": [
+     4734,
+     6467
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 15",
+      "description": "Test skill number 15: quokka15."
+     }
+    },
+    "from": [
+     "findskilltest_14"
+    ]
+   },
+   {
+    "guid": "893b92a3-c756-5b19-9fdf-324667c361fe",
+    "name": "findskilltest_16",
+    "like": "0xcfa5985b",
+    "position": [
+     4499,
+     6365
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 16",
+      "description": "Test skill number 16: quokka16."
+     }
+    },
+    "from": [
+     "findskilltest_15"
+    ]
+   },
+   {
+    "guid": "46107c15-037b-5881-9e17-2f3e93e0de91",
+    "name": "findskilltest_17",
+    "like": "0xcfa5985b",
+    "position": [
+     4314,
+     6541
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 17",
+      "description": "Test skill number 17: quokka17."
+     }
+    },
+    "from": [
+     "findskilltest_16"
+    ]
+   },
+   {
+    "guid": "9c47bfb0-14d4-5c1d-8b8c-97834f503d79",
+    "name": "findskilltest_18",
+    "like": "0xcfa5985b",
+    "position": [
+     4100,
+     6400
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 18",
+      "description": "Test skill number 18: quokka18."
+     }
+    },
+    "from": [
+     "findskilltest_17"
+    ]
+   },
+   {
+    "guid": "488cf89e-0118-53e4-aa1c-13126ebee35b",
+    "name": "findskilltest_19",
+    "like": "0xcfa5985b",
+    "position": [
+     3886,
+     6541
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 19",
+      "description": "Test skill number 19: quokka19."
+     }
+    },
+    "from": [
+     "findskilltest_18"
+    ]
+   },
+   {
+    "guid": "47c59f40-7cac-5955-8047-cf3ae1529c26",
+    "name": "findskilltest_20",
+    "like": "0xcfa5985b",
+    "position": [
+     3701,
+     6365
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 20",
+      "description": "Test skill number 20: quokka20."
+     }
+    },
+    "from": [
+     "findskilltest_19"
+    ]
+   },
+   {
+    "guid": "510867a4-4128-5366-9f5b-08217803aa65",
+    "name": "findskilltest_21",
+    "like": "0xcfa5985b",
+    "position": [
+     3466,
+     6467
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 21",
+      "description": "Test skill number 21: quokka21."
+     }
+    },
+    "from": [
+     "findskilltest_20"
+    ]
+   },
+   {
+    "guid": "f3ba0d88-34d6-5b3d-8d6c-0f02fc7097dd",
+    "name": "findskilltest_22",
+    "like": "0xcfa5985b",
+    "position": [
+     3313,
+     6261
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 22",
+      "description": "Test skill number 22: quokka22."
+     }
+    },
+    "from": [
+     "findskilltest_21"
+    ]
+   },
+   {
+    "guid": "8f4d2fd5-98bd-57c2-be6b-52474353ad66",
+    "name": "findskilltest_23",
+    "like": "0xcfa5985b",
+    "position": [
+     3065,
+     6320
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 23",
+      "description": "Test skill number 23: quokka23."
+     }
+    },
+    "from": [
+     "findskilltest_22"
+    ]
+   },
+   {
+    "guid": "c242977e-48b8-50df-a165-1d774a52a4e1",
+    "name": "findskilltest_24",
+    "like": "0xcfa5985b",
+    "position": [
+     2950,
+     6092
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 24",
+      "description": "Test skill number 24: quokka24."
+     }
+    },
+    "from": [
+     "findskilltest_23"
+    ]
+   },
+   {
+    "guid": "04d52c7d-1ced-5fe5-beeb-dae3e8907d8a",
+    "name": "findskilltest_25",
+    "like": "0xcfa5985b",
+    "position": [
+     2695,
+     6107
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 25",
+      "description": "Test skill number 25: quokka25."
+     }
+    },
+    "from": [
+     "findskilltest_24"
+    ]
+   },
+   {
+    "guid": "b20022fa-52c7-545a-baf0-18927195b86b",
+    "name": "findskilltest_26",
+    "like": "0xcfa5985b",
+    "position": [
+     2622,
+     5862
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 26",
+      "description": "Test skill number 26: quokka26."
+     }
+    },
+    "from": [
+     "findskilltest_25"
+    ]
+   },
+   {
+    "guid": "ad6dc611-ee84-52aa-8f17-80d919da54a9",
+    "name": "findskilltest_27",
+    "like": "0xcfa5985b",
+    "position": [
+     2368,
+     5832
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 27",
+      "description": "Test skill number 27: quokka27."
+     }
+    },
+    "from": [
+     "findskilltest_26"
+    ]
+   },
+   {
+    "guid": "3b7e3f36-cd91-5679-a125-d13c7c8b4519",
+    "name": "findskilltest_28",
+    "like": "0xcfa5985b",
+    "position": [
+     2338,
+     5578
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 28",
+      "description": "Test skill number 28: quokka28."
+     }
+    },
+    "from": [
+     "findskilltest_27"
+    ]
+   },
+   {
+    "guid": "b10ca3e3-c8a4-56c9-91e6-a8ee7292e5ce",
+    "name": "findskilltest_29",
+    "like": "0xcfa5985b",
+    "position": [
+     2093,
+     5505
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 29",
+      "description": "Test skill number 29: quokka29."
+     }
+    },
+    "from": [
+     "findskilltest_28"
+    ]
+   },
+   {
+    "guid": "df9afd40-c102-5937-93f1-723b925b827e",
+    "name": "findskilltest_30",
+    "like": "0xcfa5985b",
+    "position": [
+     2108,
+     5250
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 30",
+      "description": "Test skill number 30: quokka30."
+     }
+    },
+    "from": [
+     "findskilltest_29"
+    ]
+   },
+   {
+    "guid": "07c54bde-6ef1-548b-97b9-49da60f751c3",
+    "name": "findskilltest_31",
+    "like": "0xcfa5985b",
+    "position": [
+     1880,
+     5135
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 31",
+      "description": "Test skill number 31: quokka31."
+     }
+    },
+    "from": [
+     "findskilltest_30"
+    ]
+   },
+   {
+    "guid": "c5e16a97-f89b-52c7-b107-dbb1025eddab",
+    "name": "findskilltest_32",
+    "like": "0xcfa5985b",
+    "position": [
+     1939,
+     4887
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 32",
+      "description": "Test skill number 32: quokka32."
+     }
+    },
+    "from": [
+     "findskilltest_31"
+    ]
+   },
+   {
+    "guid": "fcb3c38e-4c58-58bc-a1d6-a667bf60a330",
+    "name": "findskilltest_33",
+    "like": "0xcfa5985b",
+    "position": [
+     1733,
+     4734
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 33",
+      "description": "Test skill number 33: quokka33."
+     }
+    },
+    "from": [
+     "findskilltest_32"
+    ]
+   },
+   {
+    "guid": "2793f1d2-13c2-5717-993f-f6223230caa2",
+    "name": "findskilltest_34",
+    "like": "0xcfa5985b",
+    "position": [
+     1835,
+     4499
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 34",
+      "description": "Test skill number 34: quokka34."
+     }
+    },
+    "from": [
+     "findskilltest_33"
+    ]
+   },
+   {
+    "guid": "4cb7627e-86ac-5793-b6dd-34e1a86ab3e5",
+    "name": "findskilltest_35",
+    "like": "0xcfa5985b",
+    "position": [
+     1659,
+     4314
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 35",
+      "description": "Test skill number 35: quokka35."
+     }
+    },
+    "from": [
+     "findskilltest_34"
+    ]
+   },
+   {
+    "guid": "05dccd8a-1239-5d72-841e-0bc4c47849e6",
+    "name": "findskilltest_36",
+    "like": "0xcfa5985b",
+    "position": [
+     1800,
+     4100
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 36",
+      "description": "Test skill number 36: quokka36."
+     }
+    },
+    "from": [
+     "findskilltest_35"
+    ]
+   },
+   {
+    "guid": "364dbc9b-d19a-5cc0-bb53-faa41f96463e",
+    "name": "findskilltest_37",
+    "like": "0xcfa5985b",
+    "position": [
+     1659,
+     3886
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 37",
+      "description": "Test skill number 37: quokka37."
+     }
+    },
+    "from": [
+     "findskilltest_36"
+    ]
+   },
+   {
+    "guid": "6c26ef6a-050e-5a29-876d-4e2d99c579ed",
+    "name": "findskilltest_38",
+    "like": "0xcfa5985b",
+    "position": [
+     1835,
+     3701
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 38",
+      "description": "Test skill number 38: quokka38."
+     }
+    },
+    "from": [
+     "findskilltest_37"
+    ]
+   },
+   {
+    "guid": "abb46712-76ca-5d63-9885-8bea9c8393ba",
+    "name": "findskilltest_39",
+    "like": "0xcfa5985b",
+    "position": [
+     1733,
+     3466
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 39",
+      "description": "Test skill number 39: quokka39."
+     }
+    },
+    "from": [
+     "findskilltest_38"
+    ]
+   },
+   {
+    "guid": "b9358d61-27cc-5293-8d82-390d47700fd6",
+    "name": "findskilltest_40",
+    "like": "0xcfa5985b",
+    "position": [
+     1939,
+     3313
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 40",
+      "description": "Test skill number 40: quokka40."
+     }
+    },
+    "from": [
+     "findskilltest_39"
+    ]
+   },
+   {
+    "guid": "b6840af1-14c7-589c-85ec-1cbaf1e50674",
+    "name": "findskilltest_41",
+    "like": "0xcfa5985b",
+    "position": [
+     1880,
+     3065
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 41",
+      "description": "Test skill number 41: quokka41."
+     }
+    },
+    "from": [
+     "findskilltest_40"
+    ]
+   },
+   {
+    "guid": "43eb2cda-d389-5ebf-88ca-1877fe18f50c",
+    "name": "findskilltest_42",
+    "like": "0xcfa5985b",
+    "position": [
+     2108,
+     2950
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 42",
+      "description": "Test skill number 42: quokka42."
+     }
+    },
+    "from": [
+     "findskilltest_41"
+    ]
+   },
+   {
+    "guid": "5a5d76c3-14dc-51a5-a795-09a09a7f58b3",
+    "name": "findskilltest_43",
+    "like": "0xcfa5985b",
+    "position": [
+     2093,
+     2695
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 43",
+      "description": "Test skill number 43: quokka43."
+     }
+    },
+    "from": [
+     "findskilltest_42"
+    ]
+   },
+   {
+    "guid": "42a58178-449c-5c35-8763-d18a97cb6c15",
+    "name": "findskilltest_44",
+    "like": "0xcfa5985b",
+    "position": [
+     2338,
+     2622
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 44",
+      "description": "Test skill number 44: quokka44."
+     }
+    },
+    "from": [
+     "findskilltest_43"
+    ]
+   },
+   {
+    "guid": "bbd04137-d305-57ae-9af4-c60ecc9e1d73",
+    "name": "findskilltest_45",
+    "like": "0xcfa5985b",
+    "position": [
+     2368,
+     2368
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 45",
+      "description": "Test skill number 45: quokka45."
+     }
+    },
+    "from": [
+     "findskilltest_44"
+    ]
+   },
+   {
+    "guid": "05f87c30-cc0d-50de-8f27-3414106c59ca",
+    "name": "findskilltest_46",
+    "like": "0xcfa5985b",
+    "position": [
+     2622,
+     2338
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 46",
+      "description": "Test skill number 46: quokka46."
+     }
+    },
+    "from": [
+     "findskilltest_45"
+    ]
+   },
+   {
+    "guid": "ebcd685f-c1d7-5b43-ad73-5612d07d8980",
+    "name": "findskilltest_47",
+    "like": "0xcfa5985b",
+    "position": [
+     2695,
+     2093
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 47",
+      "description": "Test skill number 47: quokka47."
+     }
+    },
+    "from": [
+     "findskilltest_46"
+    ]
+   },
+   {
+    "guid": "92603b71-6127-5cfd-8774-d3a2697075e3",
+    "name": "findskilltest_48",
+    "like": "0xcfa5985b",
+    "position": [
+     2950,
+     2108
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 48",
+      "description": "Test skill number 48: quokka48."
+     }
+    },
+    "from": [
+     "findskilltest_47"
+    ]
+   },
+   {
+    "guid": "9062768c-0ba7-512e-9b4e-7781d2ed7cc3",
+    "name": "findskilltest_49",
+    "like": "0xcfa5985b",
+    "position": [
+     3065,
+     1880
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 49",
+      "description": "Test skill number 49: quokka49."
+     }
+    },
+    "from": [
+     "findskilltest_48"
+    ]
+   },
+   {
+    "guid": "9301a717-8351-5655-9214-31e7885dc3a9",
+    "name": "findskilltest_50",
+    "like": "0xcfa5985b",
+    "position": [
+     3313,
+     1939
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 50",
+      "description": "Test skill number 50: quokka50."
+     }
+    },
+    "from": [
+     "findskilltest_49"
+    ]
+   },
+   {
+    "guid": "445ed0a0-5ea5-52da-b2f4-c2cb210f16f2",
+    "name": "findskilltest_51",
+    "like": "0xcfa5985b",
+    "position": [
+     3466,
+     1733
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 51",
+      "description": "Test skill number 51: quokka51."
+     }
+    },
+    "from": [
+     "findskilltest_50"
+    ]
+   },
+   {
+    "guid": "5bf675ad-9479-5250-b237-7e96c6760068",
+    "name": "findskilltest_52",
+    "like": "0xcfa5985b",
+    "position": [
+     3701,
+     1835
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 52",
+      "description": "Test skill number 52: quokka52."
+     }
+    },
+    "from": [
+     "findskilltest_51"
+    ]
+   },
+   {
+    "guid": "d7ed85d4-e817-5716-af69-d7ccc4b9599f",
+    "name": "findskilltest_53",
+    "like": "0xcfa5985b",
+    "position": [
+     3886,
+     1659
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 53",
+      "description": "Test skill number 53: quokka53."
+     }
+    },
+    "from": [
+     "findskilltest_52"
+    ]
+   },
+   {
+    "guid": "543caa95-0b65-5b2a-88dc-5fa5ade84ff5",
+    "name": "findskilltest_54",
+    "like": "0xcfa5985b",
+    "position": [
+     4100,
+     1800
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 54",
+      "description": "Test skill number 54: quokka54."
+     }
+    },
+    "from": [
+     "findskilltest_53"
+    ]
+   },
+   {
+    "guid": "12bb8903-2070-567e-a7dc-7bd04512ad0b",
+    "name": "findskilltest_55",
+    "like": "0xcfa5985b",
+    "position": [
+     4314,
+     1659
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 55",
+      "description": "Test skill number 55: quokka55."
+     }
+    },
+    "from": [
+     "findskilltest_54"
+    ]
+   },
+   {
+    "guid": "3ce0ce5f-a219-5de4-be46-056aecd03b71",
+    "name": "findskilltest_56",
+    "like": "0xcfa5985b",
+    "position": [
+     4499,
+     1835
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 56",
+      "description": "Test skill number 56: quokka56."
+     }
+    },
+    "from": [
+     "findskilltest_55"
+    ]
+   },
+   {
+    "guid": "ecc271d1-ec46-5528-bc71-e6a1048afdf7",
+    "name": "findskilltest_57",
+    "like": "0xcfa5985b",
+    "position": [
+     4734,
+     1733
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 57",
+      "description": "Test skill number 57: quokka57."
+     }
+    },
+    "from": [
+     "findskilltest_56"
+    ]
+   },
+   {
+    "guid": "6e9a38db-ea34-522e-b493-04f321aa0ecf",
+    "name": "findskilltest_58",
+    "like": "0xcfa5985b",
+    "position": [
+     4887,
+     1939
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 58",
+      "description": "Test skill number 58: quokka58."
+     }
+    },
+    "from": [
+     "findskilltest_57"
+    ]
+   },
+   {
+    "guid": "e989f7d8-b61e-5998-950e-c36a18b4d567",
+    "name": "findskilltest_59",
+    "like": "0xcfa5985b",
+    "position": [
+     5135,
+     1880
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 59",
+      "description": "Test skill number 59: quokka59."
+     }
+    },
+    "from": [
+     "findskilltest_58"
+    ]
+   },
+   {
+    "guid": "216f7791-8505-5897-8c69-955a16b1d57f",
+    "name": "findskilltest_60",
+    "like": "0xcfa5985b",
+    "position": [
+     5250,
+     2108
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 60",
+      "description": "Test skill number 60: quokka60."
+     }
+    },
+    "from": [
+     "findskilltest_59"
+    ]
+   },
+   {
+    "guid": "0531ebcf-09f2-56ae-a173-f0128954e6e5",
+    "name": "findskilltest_61",
+    "like": "0xcfa5985b",
+    "position": [
+     5505,
+     2093
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 61",
+      "description": "Test skill number 61: quokka61."
+     }
+    },
+    "from": [
+     "findskilltest_60"
+    ]
+   },
+   {
+    "guid": "9e467afa-2f95-52d6-852b-56a850e3f674",
+    "name": "findskilltest_62",
+    "like": "0xcfa5985b",
+    "position": [
+     5578,
+     2338
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 62",
+      "description": "Test skill number 62: quokka62."
+     }
+    },
+    "from": [
+     "findskilltest_61"
+    ]
+   },
+   {
+    "guid": "01e1a281-35b0-5914-8a38-f0b8c751c431",
+    "name": "findskilltest_63",
+    "like": "0xcfa5985b",
+    "position": [
+     5832,
+     2368
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 63",
+      "description": "Test skill number 63: quokka63."
+     }
+    },
+    "from": [
+     "findskilltest_62"
+    ]
+   },
+   {
+    "guid": "3e3b9c96-a1a2-5761-9c98-b2975bfb9837",
+    "name": "findskilltest_64",
+    "like": "0xcfa5985b",
+    "position": [
+     5862,
+     2622
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 64",
+      "description": "Test skill number 64: quokka64."
+     }
+    },
+    "from": [
+     "findskilltest_63"
+    ]
+   },
+   {
+    "guid": "d3860ee0-4139-5af4-870e-33a1eac7344f",
+    "name": "findskilltest_65",
+    "like": "0xcfa5985b",
+    "position": [
+     6107,
+     2695
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 65",
+      "description": "Test skill number 65: quokka65."
+     }
+    },
+    "from": [
+     "findskilltest_64"
+    ]
+   },
+   {
+    "guid": "c57fe8a6-664e-57d5-99a4-7e6bddbd15e3",
+    "name": "findskilltest_66",
+    "like": "0xcfa5985b",
+    "position": [
+     6092,
+     2950
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 66",
+      "description": "Test skill number 66: quokka66."
+     }
+    },
+    "from": [
+     "findskilltest_65"
+    ]
+   },
+   {
+    "guid": "d7abd44e-7ea3-56ea-a3ab-f0e776c9abbe",
+    "name": "findskilltest_67",
+    "like": "0xcfa5985b",
+    "position": [
+     6320,
+     3065
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 67",
+      "description": "Test skill number 67: quokka67."
+     }
+    },
+    "from": [
+     "findskilltest_66"
+    ]
+   },
+   {
+    "guid": "c7f4e061-8ac4-5e45-84a4-ae76087ab466",
+    "name": "findskilltest_68",
+    "like": "0xcfa5985b",
+    "position": [
+     6261,
+     3313
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 68",
+      "description": "Test skill number 68: quokka68."
+     }
+    },
+    "from": [
+     "findskilltest_67"
+    ]
+   },
+   {
+    "guid": "f2d394e6-07aa-505e-a743-364f1ea84186",
+    "name": "findskilltest_69",
+    "like": "0xcfa5985b",
+    "position": [
+     6467,
+     3466
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 69",
+      "description": "Test skill number 69: quokka69."
+     }
+    },
+    "from": [
+     "findskilltest_68"
+    ]
+   },
+   {
+    "guid": "b24f9419-6e00-5809-bde6-8c89a065d034",
+    "name": "findskilltest_70",
+    "like": "0xcfa5985b",
+    "position": [
+     6365,
+     3701
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 70",
+      "description": "Test skill number 70: quokka70."
+     }
+    },
+    "from": [
+     "findskilltest_69"
+    ]
+   },
+   {
+    "guid": "138fc60f-40c4-5e80-9fca-713efd4c711b",
+    "name": "findskilltest_71",
+    "like": "0xcfa5985b",
+    "position": [
+     6541,
+     3886
+    ],
+    "cost": 1,
+    "texts": {
+     "*": {
+      "name": "Findtest Skill 71",
+      "description": "Test skill number 71: quokka71."
+     }
+    },
+    "from": [
+     "findskilltest_70"
+    ]
+   }
+  ]
+ }
+}

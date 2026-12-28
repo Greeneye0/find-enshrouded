@@ -1,0 +1,10 @@
+{
+  "id": "find-skill-test",
+  "name": "Find test: 72 more skills",
+  "author": "GreeneyeDS",
+  "version": "1.0.0",
+  "apiVersion": "0.2",
+  "side": "both",
+  "clients": "mod",
+  "description": "Test pack for Find's skill search. Not for players."
+}

@@ -4,7 +4,7 @@ Search your base storage and highlight chests containing matching items.
 
 ## One ZIP for standalone and Kiln
 
-Download **Find-Base-Storage-Search-1.2.29.zip** from [Releases](https://github.com/Greeneye0/find-enshrouded/releases/latest). Kiln is optional. Choose one method.
+Download **Find-Base-Storage-Search-1.2.30.zip** from [Releases](https://github.com/Greeneye0/find-enshrouded/releases/latest). Kiln is optional. Choose one method.
 
 **Standalone** — Close the game and copy `dbgcore.dll` and the `greeneye` folder beside `enshrouded.exe`. On Linux or Steam Deck, follow `LINUX.txt`.
 
@@ -58,7 +58,7 @@ On the Skills page, **Shift+F** (LB+X on a controller) searches the skill tree i
 chests. Type part of a skill's name or of what it does, in the game's language; categories such
 as `Guardian` are listed too. The skills found pulse gold for 5 seconds, and a single match
 brings the view to it. Esc closes only the search. It works however you open the Skills page (H, or the Skills tab of any menu page),
-and on the Reskill page.
+and on the Reskill page. Skills that other mods add to the game's tree are found too.
 
 ## Settings
 

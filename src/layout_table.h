@@ -32,6 +32,7 @@ struct Layout {
     uint64_t menuTab;
     int screenSkillTree, screenSkillTreeRespec;
     uint64_t skillTree, nodeHighlight, nodeRoot, nodeSimple, nodeActive, nodePassive, classHints, hintSize, hintDegrees;
+    uint64_t treeRecords, recordBits, recordSlots, recordValues, recordStride; // every node of the tree (skill_nodes.h)
     // ---- recipes ----
     uint64_t recipeSize, recipeId, recipeWorkshop, recipeInputs, recipeOutputs, recipeDebugName, stackSize, stackItem, outputSize;
     // ---- the 3D glow (render model pulse) ----
@@ -42,7 +43,7 @@ struct Layout {
     uint64_t clientStorage, actorState, stateHasAggro, stateInCombat;
 
     // ---- features ----
-    bool search, keys, chest, dialog_, icons, slots, crafting, hintLine, tabFill, hintBar_, skills, skillsPage, recipes, native, staging,
+    bool search, keys, chest, dialog_, icons, slots, crafting, hintLine, tabFill, hintBar_, skills, skillsPage, skillsAll, recipes, native, staging,
         words, markers, fight;
 };
 

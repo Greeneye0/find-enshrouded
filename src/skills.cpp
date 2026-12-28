@@ -28,6 +28,7 @@
 #include "log.h"
 #include "layout_table.h"
 #include "scan.h"
+#include "skill_nodes.h"
 #include "ui.h"
 
 namespace skills {
@@ -375,24 +376,56 @@ std::string LocaText(uint32_t key)
     return std::string(t.utf8 ? t.utf8 : "", t.utf8 ? t.len : 0);
 }
 
+// The records of every node of the open tree (skill_nodes.h): from the game's own map of them, whichever mod added them,
+// or else the 256 at most that the page lists itself.
+constexpr int kMaxNodes = skill_nodes::kMaxNodes;
+const uint8_t* g_records[kMaxNodes];
+bool g_fromMap = false;
+
+skill_nodes::Layout NodeLayout()
+{
+    using find_layout::F;
+    skill_nodes::Layout l{kTreeEntries, kEntrySize, kTreeCount, kEntryRecord};
+    if (F.skillsAll && F.treeRecords + 8 <= kTreeSize) {
+        l.records = F.treeRecords;
+        l.mapBits = F.recordBits;
+        l.mapSlots = F.recordSlots;
+        l.mapValues = F.recordValues;
+        l.recordSize = F.recordStride;
+    }
+    return l;
+}
+
+int Records(const uint8_t* tree)
+{
+    const skill_nodes::Layout l = NodeLayout();
+    g_fromMap = false;
+    __try {
+        if (int n = skill_nodes::FromMap(tree, l, g_records, kMaxNodes)) {
+            g_fromMap = true;
+            return n;
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+    __try {
+        return skill_nodes::FromPage(tree, l, g_records, kMaxNodes);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 0;
+    }
+}
+
 struct NodeText {
     uint32_t id, name, desc;
 };
 
-// The nodes of the open tree with their texts' keys (0x100 at most).
+// The nodes of the open tree with their texts' keys.
 int Nodes(uint8_t* tree, NodeText* out, int max)
 {
+    const int n = (std::min)(Records(tree), max);
     __try {
-        int n = ReadAt<uint16_t>(tree, kTreeCount);
-        n = (std::min)(n, max);
-        int k = 0;
-        for (int i = 0; i < n; ++i) {
-            uint8_t* e = tree + kTreeEntries + i * kEntrySize;
-            uint8_t* rec = ReadAt<uint8_t*>(e, kEntryRecord);
-            if (rec)
-                out[k++] = {ReadAt<uint32_t>(e, 0), ReadAt<uint32_t>(rec, kRecordName), ReadAt<uint32_t>(rec, kRecordDesc)};
-        }
-        return k;
+        for (int i = 0; i < n; ++i)
+            out[i] = {ReadAt<uint32_t>(g_records[i], 0), ReadAt<uint32_t>(g_records[i], kRecordName), ReadAt<uint32_t>(g_records[i], kRecordDesc)};
+        return n;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return 0;
     }
@@ -480,16 +513,10 @@ bool GlideTo(uint8_t* canvas, float x, float y)
 
 bool Centre(uint8_t* tree, uint8_t* canvas, uint32_t node)
 {
-    uint16_t n = ReadAt<uint16_t>(tree, kTreeCount);
-    for (uint16_t i = 0; i < n && i < 0x100; ++i) {
-        uint8_t* e = tree + kTreeEntries + i * kEntrySize;
-        if (ReadAt<uint32_t>(e, 0) != node)
-            continue;
-        uint8_t* rec = ReadAt<uint8_t*>(e, kEntryRecord);
-        if (!rec)
-            return false;
-        return GlideTo(canvas, ReadAt<float>(rec, kRecordPos), ReadAt<float>(rec, kRecordPos + 4));
-    }
+    const int n = Records(tree);
+    for (int i = 0; i < n; ++i)
+        if (ReadAt<uint32_t>(g_records[i], 0) == node)
+            return GlideTo(canvas, ReadAt<float>(g_records[i], kRecordPos), ReadAt<float>(g_records[i], kRecordPos + 4));
     return false;
 }
 
@@ -505,22 +532,18 @@ int Spots(uint8_t* tree, uint8_t* canvas, const float origin[2], Spot* out, int 
     memcpy(pivot, canvas + kCanvasPivot, 8);
     memcpy(scaled, canvas + kCanvasScaledShown, 8);
     int k = 0;
-    uint16_t n = ReadAt<uint16_t>(tree, kTreeCount);
-    for (uint16_t i = 0; i < n && i < 0x100 && k < max; ++i) {
-        uint8_t* e = tree + kTreeEntries + i * kEntrySize;
-        uint32_t id = ReadAt<uint32_t>(e, 0);
-        if (std::find(g_lit.begin(), g_lit.end(), id) == g_lit.end())
+    const int n = Records(tree);
+    for (int i = 0; i < n && k < max; ++i) {
+        const uint8_t* rec = g_records[i];
+        if (std::find(g_lit.begin(), g_lit.end(), ReadAt<uint32_t>(rec, 0)) == g_lit.end())
             continue;
-        // The record's uiPosition times the zoom (the entry's own scaled copy lags behind).
-        uint8_t* rec = ReadAt<uint8_t*>(e, kEntryRecord);
-        if (!rec)
-            continue;
+        // The record's uiPosition times the zoom (the page entry's own scaled copy lags behind).
         float zoom = ReadAt<float>(canvas, kCanvasZoom);
         if (!(zoom > 0.0f && zoom < 100.0f))
             continue;
         float at[2] = {ReadAt<float>(rec, kRecordPos) * zoom, ReadAt<float>(rec, kRecordPos + 4) * zoom};
         // The canvas draws a node at its type's nominalWidth (canvas units), scaled by the zoom.
-        uint32_t type = ReadAt<uint32_t>(rec, kRecordType);
+        uint32_t type = ReadAt<uint8_t>(rec, kRecordType); // one byte, as the game reads it
         float width = ReadAt<float>(Assets(), kNodeWidths[type < 4 ? type : 2]);
         if (!(width > 1.0f && width < 1000.0f))
             width = 100.0f;
@@ -723,8 +746,8 @@ std::vector<Skill> List(std::string& why)
         return out;
     }
     std::map<std::string, size_t> byName;
-    static NodeText nodes[0x100];
-    int n = Nodes(tree, nodes, 0x100);
+    static NodeText nodes[kMaxNodes];
+    int n = Nodes(tree, nodes, kMaxNodes);
     int unnamed = 0;
     for (int i = 0; i < n; ++i) {
         uint32_t id = nodes[i].id;
@@ -744,7 +767,7 @@ std::vector<Skill> List(std::string& why)
         }
         out[it->second].nodes.push_back(id);
     }
-    Log("skills: %d nodes on the page, %zu skills by name, %d without a name", n, out.size(), unnamed);
+    Log("skills: %d nodes %s, %zu skills by name, %d without a name", n, g_fromMap ? "in the tree" : "on the page", out.size(), unnamed);
     if (out.empty())
         why = "no named skills";
     return out;
@@ -758,15 +781,12 @@ struct NodePlace {
 
 int Places(uint8_t* tree, NodePlace* out, int max)
 {
+    const int n = (std::min)(Records(tree), max);
     __try {
-        int n = (std::min)(static_cast<int>(ReadAt<uint16_t>(tree, kTreeCount)), max), k = 0;
-        for (int i = 0; i < n; ++i) {
-            uint8_t* rec = ReadAt<uint8_t*>(tree + kTreeEntries + i * kEntrySize, kEntryRecord);
-            if (rec)
-                out[k++] = {ReadAt<uint32_t>(rec, 0), ReadAt<uint32_t>(rec, kRecordType), ReadAt<float>(rec, kRecordPos),
-                            ReadAt<float>(rec, kRecordPos + 4)};
-        }
-        return k;
+        for (int i = 0; i < n; ++i)
+            out[i] = {ReadAt<uint32_t>(g_records[i], 0), ReadAt<uint8_t>(g_records[i], kRecordType), ReadAt<float>(g_records[i], kRecordPos),
+                      ReadAt<float>(g_records[i], kRecordPos + 4)};
+        return n;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return 0;
     }
@@ -802,21 +822,20 @@ std::vector<Category> Categories()
     if (!tree)
         return out;
     static Hint hints[32];
-    static NodePlace nodes[0x100];
-    int h = Hints(hints, 32), n = Places(tree, nodes, 0x100);
+    static NodePlace nodes[kMaxNodes];
+    int h = Hints(hints, 32), n = Places(tree, nodes, kMaxNodes);
     // The middle of the tree: the ring of root nodes (Spark) around it.
+    static float ring[64 * 2];
     float cx = 0, cy = 0;
     int roots = 0;
-    for (int i = 0; i < n; ++i)
+    for (int i = 0; i < n && roots < 64; ++i)
         if (nodes[i].type == 0) {
-            cx += nodes[i].x;
-            cy += nodes[i].y;
+            ring[roots * 2] = nodes[i].x;
+            ring[roots * 2 + 1] = nodes[i].y;
             ++roots;
         }
-    if (!h || !roots)
+    if (!h || !skill_nodes::Middle(ring, roots, cx, cy))
         return out;
-    cx /= roots;
-    cy /= roots;
     out.resize(h);
     for (int i = 0; i < h; ++i)
         out[i].name = Plain(ui::LocaKey(hints[i].label));
@@ -935,13 +954,13 @@ void DevDumpBody()
                 ReadAt<uint32_t>(h, 0x14), ReadAt<int32_t>(h, 0x1c), ReadAt<float>(h, 0x20));
         }
         uint8_t* tree = Tree();
-        uint16_t count = tree ? ReadAt<uint16_t>(tree, kTreeCount) : 0;
-        for (uint16_t i = 0; i < count; ++i) {
-            uint8_t* rec = ReadAt<uint8_t*>(tree + kTreeEntries + i * kEntrySize, kEntryRecord);
-            if (rec)
-                Log("dev skills: n %u type %u class %u pos %.0f %.0f '%s'", ReadAt<uint32_t>(rec, 0), ReadAt<uint32_t>(rec, 4),
-                    rec[0x1e], ReadAt<float>(rec, kRecordPos), ReadAt<float>(rec, kRecordPos + 4),
-                    LocaText(ReadAt<uint32_t>(rec, kRecordName)).c_str());
+        int count = tree ? Records(tree) : 0;
+        Log("dev skills: %d nodes %s, %u in the page's own list", count, g_fromMap ? "in the tree" : "on the page", tree ? ReadAt<uint16_t>(tree, kTreeCount) : 0);
+        for (int i = 0; i < count; ++i) {
+            const uint8_t* rec = g_records[i];
+            Log("dev skills: n %08x type %u class %u pos %.0f %.0f '%s' | %s", ReadAt<uint32_t>(rec, 0), rec[kRecordType], rec[0x1e],
+                ReadAt<float>(rec, kRecordPos), ReadAt<float>(rec, kRecordPos + 4), LocaText(ReadAt<uint32_t>(rec, kRecordName)).c_str(),
+                Plain(LocaText(ReadAt<uint32_t>(rec, kRecordDesc))).c_str());
         }
     }
     {

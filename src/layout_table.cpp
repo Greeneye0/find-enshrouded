@@ -87,6 +87,10 @@ constexpr char kPushDepth[] = "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 48 8
 constexpr char kPopDepth[] = "48 8B 0D ?? ?? ?? ?? 48 8B 49 18 E9 ?? ?? ?? ?? 48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 48 8B F9 45 33 C0";
 constexpr char kNamed[] = "48 89 5C 24 08 57 48 83 EC 20 48 8B 05 ?? ?? ?? ?? 48 8B F9 48 8B DA 45 33 C0 48 8B 52 10 48 8B 48 18 48 89 0F 48 C7 47";
 constexpr char kMenuTab[] = "48 C7 85 ?? ?? ?? ?? 04 00 00 00 49 8D ?? ?? ?? ?? ?? B9 ?? ?? ?? ?? 48 0F 45 C8 0F B6 01 83 F8 06 0F 87";
+// The Skills page's Init (140d6e220): the map of node records it fills the page from, and where the page keeps it.
+constexpr char kRecordMap[] = "48 8D 4A ?? E8 ?? ?? ?? ?? 48 8B D8 49 3B 46 ?? 0F 84 ?? ?? ?? ?? 41 BC ?? ?? 00 00 0F B7 87";
+constexpr char kRecordValues[] = "49 8B 46 ?? 48 8D 54 24 ?? 48 6B CB ??";
+constexpr char kTreeRecords[] = "4C 89 B7 ?? ?? 00 00 49 8B E3 41 5F 41 5E 41 5C 5F 5E C3";
 
 // ---- the 3D glow ----
 constexpr char kNext[] = "40 57 48 83 EC 20 4C 8B 01 48 8B FA 8B 41 08 4C 8B C9 49 3B 80 ?? 08 00 00";
@@ -153,6 +157,7 @@ void Resolve(layout::Table& t)
     t.Declare("hintbar", "Find's tip on the Skills page's button bar");
     t.Declare("skills", "skill search");
     t.Declare("skillsPage", "every way to the Skills page");
+    t.Declare("skillsAll", "skills that other mods add, past the page's 256");
     t.Declare("recipes", "what a crafting station makes");
     t.Declare("native", "the 3D glow on chests");
     t.Declare("staging", "the glow through walls");
@@ -298,6 +303,11 @@ void Resolve(layout::Table& t)
     F.hintSize = t.Size("UiSkillTreeClassHint.size", "skills", "keen::UiSkillTreeClassHint");
     F.hintDegrees = t.Field("UiSkillTreeClassHint.directionDegrees", "skills", "keen::UiSkillTreeClassHint", "directionDegrees");
     t.Fixed("skills.uiState", "skills", 0x18, "the UI state map's internals (skills.cpp); guarded by hash and size checks");
+    F.treeRecords = t.Code1("skills.records", "skillsAll", kTreeRecords, 3, 4, 0x1000, 0x100000);
+    F.recordBits = t.Code1("skills.recordBits", "skillsAll", kRecordMap, 3, 1, 1, 0x7f);
+    F.recordSlots = t.Code1("skills.recordSlots", "skillsAll", kRecordMap, 15, 1, 1, 0x7f);
+    F.recordValues = t.Code1("skills.recordValues", "skillsAll", kRecordValues, 3, 1, 1, 0x7f);
+    F.recordStride = t.Code1("skills.recordSize", "skillsAll", kRecordValues, 12, 1, 0x20, 0x7f);
 
     // ---- recipes ----
     F.recipeSize = t.Size("RecipeInfo.size", "recipes", "keen::RecipeInfo");
@@ -359,6 +369,8 @@ void Resolve(layout::Table& t)
     F.skills = t.On("skills");
     t.Requires("skillsPage", "skills");
     F.skillsPage = t.On("skillsPage");
+    t.Requires("skillsAll", "skills");
+    F.skillsAll = t.On("skillsAll");
     t.Requires("recipes", "search");
     F.recipes = t.On("recipes");
     t.Requires("native", "search");
