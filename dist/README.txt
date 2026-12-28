@@ -148,7 +148,7 @@ CHANGES
 1.2.30
 - The skill tree search finds skills that other mods add to the game's tree, such as the
   67 from Flameborn Skills. Before, with that many extra skills, it found almost nothing,
-  not even the game's own skills.
+  not even the game's own skills (requested by Pickstar).
 
 1.2.29
 - On a controller, LB+X blocks and attacks in a fight instead of opening the search. Find
